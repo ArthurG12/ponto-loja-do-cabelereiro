@@ -42,7 +42,7 @@ O Supabase é opcional e serve para o mesmo ponto em mais de um aparelho. Copie 
 
 ## Configuração do banco
 
-O SQL é a base do modo online. O primeiro usuário criado em Authentication recebe `role = 'admin'`. Se o gatilho não for criado, insira a linha em `profiles` na mão, como está comentado no final do arquivo. As colaboradoras e as senhas são cadastradas pelo painel: o PIN só existe como hash no banco.
+O SQL é a base do modo online. Todo usuário criado em Authentication recebe inicialmente `role = 'employee'`; cadastro público nunca concede privilégios administrativos. Para promover o administrador inicial, crie e confirme a conta em Authentication e, por um operador confiável no SQL Editor, atribua `role = 'admin'` somente ao UUID verificado dessa conta. Não habilite autoinscrição pública para administradores nem use metadados editáveis do usuário como autorização. As colaboradoras e as senhas são cadastradas pelo painel: o PIN só existe como hash no banco.
 
 O login administrativo usa Supabase Auth. O fluxo de colaboradora utiliza RPC para validar o PIN e registrar a marcação com horário do servidor. Antes de abrir o sistema à equipe, teste as políticas RLS, a limitação de tentativas, a sequência de marcações e os acessos cruzados.
 
