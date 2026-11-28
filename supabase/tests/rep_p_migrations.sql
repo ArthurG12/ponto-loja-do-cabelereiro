@@ -180,6 +180,19 @@ begin
   if length(first_mark->>'record_hash') <> 64 then raise exception 'Hash SHA-256 interno inválido.'; end if;
   if first_mark->>'hash_version' <> 'afd-v004-fixed-concat-candidate-v1' then raise exception 'Versão candidata do hash AFD não identificada.'; end if;
   if first_mark->>'employee_cpf_snapshot' <> '52998224725' then raise exception 'Snapshot CPF ausente.'; end if;
+
+  begin
+    perform public.admin_save_employee(
+      employee_uuid, 'Funcionário de teste', 'A', null, true, '11144477735'
+    );
+    raise exception 'Alteração de CPF após marcação original deveria ser bloqueada.';
+  exception when raise_exception then
+    if sqlerrm = 'Alteração de CPF após marcação original deveria ser bloqueada.' then raise; end if;
+    if sqlerrm not like '%CPF não pode ser alterado após a primeira marcação REP-P%' then raise; end if;
+  end;
+  if (select cpf from public.employees where id = employee_uuid) <> '52998224725' then
+    raise exception 'Tentativa de alterar CPF modificou o cadastro histórico.';
+  end if;
   if first_mark->>'collector_type' <> '02' or first_mark->>'is_offline' <> 'false' then
     raise exception 'Metadados do coletor incorretos.';
   end if;
