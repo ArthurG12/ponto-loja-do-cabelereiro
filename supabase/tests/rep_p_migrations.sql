@@ -194,6 +194,18 @@ begin
     raise exception 'Tentativa de alterar CPF modificou o cadastro histórico.';
   end if;
 
+  -- Ações nulas não podem cair implicitamente no fluxo de inclusão.
+  begin
+    perform public.admin_adjust_punch(
+      null, null, employee_uuid, 'entrada',
+      '2026-11-27T08:00:00-03:00'::timestamptz, 'Ação nula de teste'
+    );
+    raise exception 'Ação nula deveria ser rejeitada.';
+  exception when raise_exception then
+    if sqlerrm = 'Ação nula deveria ser rejeitada.' then raise; end if;
+    if sqlerrm <> 'Ajuste inválido.' then raise; end if;
+  end;
+
   -- Correções administrativas só podem atingir punches legados; o antes/depois é auditado.
   result := to_jsonb(public.admin_adjust_punch(
     'insert', null, employee_uuid, 'entrada',
