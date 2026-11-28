@@ -38,7 +38,7 @@ Ainda fora deste pacote:
 4. No tablet, entre em **Acesso do administrador**, crie a senha e cadastre a equipe.
 5. O arquivo do banco é `data/ponto.sqlite`. Em Ajustes dá para baixar uma cópia JSON.
 
-O Supabase é opcional e serve para o mesmo ponto em mais de um aparelho. Copie `.env.example` para `.env`, preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, execute `supabase/schema.sql` no SQL Editor e crie o usuário em Authentication. O primeiro usuário vira administrador. Não coloque a chave `service_role` no navegador nem em variável `VITE_*`.
+O Supabase é opcional e serve para o mesmo ponto em mais de um aparelho. Copie `.env.example` para `.env`, preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, execute `supabase/schema.sql` no SQL Editor e crie a conta em Authentication. Novas contas recebem `role = 'employee'`; a promoção do administrador inicial deve ser manual, por operador confiável, atribuindo `role = 'admin'` ao UUID confirmado da conta. Nunca habilite promoção automática do primeiro usuário. Não coloque a chave `service_role` no navegador nem em variável `VITE_*`.
 
 ## Configuração do banco
 
