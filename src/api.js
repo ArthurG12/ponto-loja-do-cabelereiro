@@ -150,7 +150,7 @@ const remoteApi = {
     return { ok: true, punches: combined };
   },
   async justificationsBetween(start, end) {
-    const { data, error } = await supabase.from('justifications').select('id,employee_id,category,starts_at,ends_at,notes').lte('starts_at', end).gte('ends_at', start);
+    const { data, error } = await supabase.from('justifications').select('id,employee_id,category,starts_at,ends_at,notes').is('voided_at', null).lte('starts_at', end).gte('ends_at', start);
     if (error) return { ok: false, error: messageFrom(error, 'Não foi possível carregar os abonos.'), justifications: [] };
     return { ok: true, justifications: data || [] };
   },
@@ -170,21 +170,25 @@ const remoteApi = {
     if (!input.employee_id || !input.starts_on || !input.ends_on || input.ends_on < input.starts_on) {
       return { ok: false, error: 'Informe a colaboradora e o período do abono.' };
     }
-    const { data: session } = await supabase.auth.getSession();
-    const { error } = await supabase.from('justifications').insert({
-      employee_id: input.employee_id,
-      category: input.category,
-      starts_at: `${input.starts_on}T00:00:00-03:00`,
-      ends_at: `${input.ends_on}T23:59:00-03:00`,
-      notes: input.notes?.trim() || '',
-      created_by: session.session?.user?.id || null,
+    const { error } = await supabase.rpc('admin_create_justification', {
+      p_employee_id: input.employee_id,
+      p_category: input.category,
+      p_starts_at: `${input.starts_on}T00:00:00-03:00`,
+      p_ends_at: `${input.ends_on}T23:59:00-03:00`,
+      p_notes: input.notes?.trim() || '',
     });
     if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar o abono.') };
     return { ok: true };
   },
-  async deleteJustification(id) {
-    const { error } = await supabase.from('justifications').delete().eq('id', id);
-    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível remover o abono.') };
+  async deleteJustification(id, reason) {
+    if (!reason || reason.trim().length < 3) {
+      return { ok: false, error: 'Informe o motivo do cancelamento do abono.' };
+    }
+    const { error } = await supabase.rpc('admin_void_justification', {
+      p_id: id,
+      p_reason: reason.trim(),
+    });
+    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível cancelar o abono.') };
     return { ok: true };
   },
   async adjustPunch(input) {
