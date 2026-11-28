@@ -1,5 +1,5 @@
 -- Teste de integração das migrations REP-P em PostgreSQL limpo.
--- Executado pelo GitHub Actions após schema.sql e migrations 001–026.
+-- Executado pelo GitHub Actions após schema.sql e migrations 001–027.
 
 do $$
 declare
@@ -15,6 +15,17 @@ declare
   event_result jsonb;
   justification_uuid uuid;
 begin
+  if to_regclass('public.audit_log_actor_id_idx') is null
+     or to_regclass('public.justifications_created_by_idx') is null
+     or to_regclass('public.justifications_employee_id_idx') is null
+     or to_regclass('public.punch_corrections_employee_id_idx') is null
+     or to_regclass('public.punch_corrections_original_punch_id_idx') is null
+     or to_regclass('public.punch_corrections_reviewed_by_idx') is null
+     or to_regclass('public.rep_events_actor_id_idx') is null
+     or to_regclass('public.rep_events_related_mark_id_idx') is null then
+    raise exception 'Índices de cobertura das chaves estrangeiras estão incompletos.';
+  end if;
+
   if has_table_privilege('service_role', 'public.time_marks', 'INSERT')
      or has_table_privilege('service_role', 'public.time_marks', 'UPDATE')
      or has_table_privilege('service_role', 'public.time_marks', 'DELETE')
