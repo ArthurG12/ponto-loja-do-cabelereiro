@@ -25,7 +25,7 @@ Não foram utilizados tokens de usuário, senha, chave service_role ou certifica
 - RPCs administrativas expostas a `authenticated` usam `SECURITY DEFINER` e verificam `is_admin()`; os fluxos observados também verificam `auth.uid()` quando necessário. São avisos de superfície de execução, não evidência isolada de bypass.
 - `is_admin()` é executável por `authenticated` e retorna somente um booleano de autorização.
 - `allocate_rep_nsr`, `append_rep_afd_event` e `register_time_mark` aparecem como executáveis por `service_role`, conforme o desenho backend-only.
-- A versão atualmente aplicada de `admin_adjust_punch` é anterior à migration 026: ainda não restringe explicitamente a origem do registro a `tablet`/ `ajuste`, não usa `FOR UPDATE` e não registra o par completo de horários antes/depois. A migration 026 na branch implementa esses controles, exige motivo e revoga a execução de `service_role`/ `anon`/ `public`.
+- A versão atualmente aplicada de `admin_adjust_punch` é anterior à migration 026: ainda não restringe explicitamente a origem do registro a `tablet`/ `ajuste`, não usa `FOR UPDATE` e não registra o par completo de horários antes/depois. A migration 026 na branch implementa esses controles, exige motivo e revoga a execução de `service_role`/ `anon`/ `public`. A migration 027 otimiza as seis policies apontadas pelo Advisor com subconsultas escalares para `auth.uid()`/`is_admin()` e cria índices para as oito FKs sinalizadas.
 
 ## Advisors consultados
 
@@ -64,7 +64,7 @@ CI no run 46199759363: jobs `build-and-syntax`, `postgres-migrations` e `signer-
 
 ## Pendências que exigem operação autorizada no staging
 
-1. Aplicar migrations 018–026 em ordem, após backup e autorização explícita; em seguida repetir grants, RLS e Advisors.
+1. Aplicar migrations 018–027 em ordem, após backup e autorização explícita; em seguida repetir grants, RLS e Advisors.
 2. Habilitar proteção contra senhas vazadas nas configurações de Supabase Auth e verificar política de senha.
 3. Executar teste de ponta a ponta com uma conta de teste administrativa e outra de colaborador: token válido, token expirado/revogado, perfil employee, perfil ausente e bloqueio de acesso a ledger/AFD. Não compartilhar tokens ou senhas em chat.
 4. Confirmar a política operacional de sessão/expiração e revogação para o administrador.
