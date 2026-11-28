@@ -193,6 +193,37 @@ begin
   if (select cpf from public.employees where id = employee_uuid) <> '52998224725' then
     raise exception 'Tentativa de alterar CPF modificou o cadastro histórico.';
   end if;
+
+  -- Correções administrativas só podem atingir punches legados; o antes/depois é auditado.
+  result := to_jsonb(public.admin_adjust_punch(
+    'insert', null, employee_uuid, 'entrada',
+    '2026-11-27T08:00:00-03:00'::timestamptz, 'Inclusão legada de teste'
+  ));
+  if result->>'source' <> 'ajuste' then
+    raise exception 'Inclusão administrativa não foi identificada como ajuste legado.';
+  end if;
+  result := to_jsonb(public.admin_adjust_punch(
+    'retime', (result->>'id')::uuid, null, null,
+    '2026-11-27T08:05:00-03:00'::timestamptz, 'Correção de horário de teste'
+  ));
+  if (result->>'recorded_at')::timestamptz <> '2026-11-27T11:05:00+00:00'::timestamptz then
+    raise exception 'Correção de horário não foi persistida.';
+  end if;
+  if not exists (
+    select 1 from public.audit_log
+     where action = 'punch_retimed'
+       and entity_id = result->>'id'
+       and (details->>'old_recorded_at')::timestamptz = '2026-11-27T11:00:00+00:00'::timestamptz
+       and (details->>'new_recorded_at')::timestamptz = '2026-11-27T11:05:00+00:00'::timestamptz
+  ) then
+    raise exception 'Auditoria da correção não preservou os horários anterior e posterior.';
+  end if;
+  result := to_jsonb(public.admin_adjust_punch(
+    'void', (result->>'id')::uuid, null, null, null, 'Anulação de teste'
+  ));
+  if result->>'voided_at' is null or result->>'void_reason' <> 'Anulação de teste' then
+    raise exception 'Anulação lógica da marcação legada falhou.';
+  end if;
   if first_mark->>'collector_type' <> '02' or first_mark->>'is_offline' <> 'false' then
     raise exception 'Metadados do coletor incorretos.';
   end if;
