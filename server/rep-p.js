@@ -188,17 +188,23 @@ export async function recordRepServiceEvent(eventCode) {
 const AFD_V004_HASH_VERSION = 'afd-v004-fixed-concat-candidate-v1';
 const authAnonKey = process.env.SUPABASE_ANON_KEY || '';
 
-export async function authenticateRepAdmin(accessToken) {
-  if (!configured || !supabase || !authAnonKey || !accessToken) {
-    return { ok: false, unavailable: !configured || !supabase || !authAnonKey };
+export async function authenticateRepAdmin(accessToken, dependencies = {}) {
+  const isConfigured = dependencies.isConfigured ?? configured;
+  const adminClient = dependencies.adminClient ?? supabase;
+  const anonKey = dependencies.anonKey ?? authAnonKey;
+  const authClientFactory = dependencies.authClientFactory ?? ((url, key, options) => createClient(url, key, options));
+  if (!isConfigured || !adminClient || !anonKey || !accessToken) {
+    return { ok: false, unavailable: !isConfigured || !adminClient || !anonKey };
   }
   try {
-    const authClient = createClient(supabaseUrl, authAnonKey, {
+    // A identidade é validada no serviço Auth. Não decodificar JWT nem confiar em getSession.
+    const authClient = authClientFactory(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    const { data: { user }, error: authError } = await authClient.auth.getUser(accessToken);
-    if (authError || !user?.id) return { ok: false };
-    const { data: profile, error: profileError } = await supabase
+    const { data, error: authError } = await authClient.auth.getUser(accessToken);
+    const user = data?.user;
+    if (authError || !user?.id || user.is_anonymous === true) return { ok: false };
+    const { data: profile, error: profileError } = await adminClient
       .from('profiles')
       .select('role')
       .eq('id', user.id)
