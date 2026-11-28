@@ -115,9 +115,58 @@ A geração é deliberadamente bloqueada se faltar o número de registro INPI, i
 7. Configurar sincronismo HLB, monitoramento, redundância, backup e recuperação.
 8. Executar homologação interna com dados fictícios e revisão jurídica/documental antes do uso real.
 
-## 6. Fontes oficiais
+
+## 7. Atualização de engenharia e auditoria — 28/11/2026
+
+Esta seção substitui qualquer interpretação de que os itens abaixo ainda estejam apenas planejados. O status é da branch `feat/rep-p-arp`; não significa que as migrations tenham sido aplicadas ao ambiente Supabase de staging nem que o sistema esteja liberado para uso legal.
+
+### Implementações concluídas na branch
+
+- Migrations 018–027 adicionadas e executadas no PostgreSQL efêmero da CI:
+  - 018: evento AFD tipo 5 para exclusão cadastral;
+  - 019–022: restrições de execução de funções internas e escrita direta no ledger/eventos;
+  - 023–024: RPC administrativa de cadastro com CPF e bloqueio de alteração de CPF depois da primeira marcação;
+  - 025: justificativas auditadas com cancelamento lógico;
+  - 026: correções de marcações legadas com motivo, bloqueio transacional e trilha de auditoria;
+  - 027: otimização de policies RLS e índices para chaves estrangeiras.
+- Autenticação administrativa AFD validada no serviço Supabase Auth por `auth.getUser(accessToken)`; o backend consulta `profiles.role` e rejeita usuários anônimos e não administradores.
+- Testes automatizados da autenticação cobrem token rejeitado, usuário anônimo, perfil ausente, perfil sem papel admin, falha de consulta e configuração ausente. Esses testes usam dependências simuladas e não substituem sessão real no staging.
+- README corrigido: novos usuários recebem papel `employee`; a promoção do primeiro administrador é manual e vinculada ao UUID confirmado, nunca automática.
+- Auditoria somente leitura do staging documentada em `docs/rep-p-staging-security-audit-2026-11-28.md`.
+- O workflow de CI executa build/sintaxe/testes HTTP/AFD/CAdES, aplica migrations 001–027 em PostgreSQL efêmero e executa testes do assinador Java com OpenSSL. A execução `46199998883` concluiu com sucesso em todos os três jobs: build-and-syntax, postgres-migrations e signer-java.
+
+### Situação do Supabase staging — não confundir com CI
+
+- O histórico real do projeto staging `khorljctuizdvaahywaf` ainda termina na migration 017.
+- Migrations 018–027 **não foram aplicadas** ao staging. O fato de a CI ter aplicado todas em um PostgreSQL efêmero não atualiza o projeto Supabase.
+- A auditoria de 28/11/2026 foi somente leitura. Nenhuma configuração, tabela, dado ou migration do staging foi alterada.
+- Na fotografia auditada, as roles públicas não tinham DML efetivo nas tabelas críticas consultadas. A role `service_role` ainda possuía privilégios DML em `rep_ledger` no schema atualmente implantado; a migration 021 da branch revoga esse acesso direto e deve ser implantada e revalidada.
+- O Advisor sinalizou seis funções administrativas `SECURITY DEFINER) executáveis por `authenticated`; a autorização interna verifica administrador, mas a superfície deve continuar sob revisão. A proteção contra senhas vazadas estava desativada e precisa ser habilitada no painel Auth antes do uso real.
+- Oito índices de FKs ausentes e seis policies com initplan foram tratados pela migration 027; a validação no banco real depende de implantação e nova execução dos advisors.
+- Quatro índices sem uso observado não foram removidos: o volume de tráfego do staging não permite concluir que sejam redundantes.
+
+### Próximas ações bloqueadas por autorização ou dependências externas
+
+1. **Implantação das migrations 018–027 no staging:** requer backup verificado, autorização expressa para escrita no projeto e janela de manutenção. Não executar em produção. Após implantação, conferir histórico, grants, RLS, advisors e integridade do ledger.
+2. **Configuração Auth:** habilitar proteção contra senhas vazadas no painel Supabase Auth e registrar evidência da configuração.
+3. **Ensaio Auth real:** testar contas reais de administrador e colaborador em ambiente controlado, sem compartilhar tokens ou senhas em conversas ou logs.
+4. **Rate limiting distribuído:** instalar e validar limitação por IP e por identidade no gateway/reverse proxy, com política de bloqueio e observabilidade. O bloqueio de PIN no banco não substitui esta camada.
+5. **PTRP/AEJ 002 e Espelho:** continuam sem implementação funcional integrada. O leiaute oficial do AEJ foi atualizado pelo MTE em 31/07/2026; a implementação deve seguir os tipos 01–08, trailer 99, ISO-8859-1, delimitador pipe, CRLF e assinatura CAdES destacada. A duração de jornada do tipo 04 é diária em minutos.
+6. **Comprovante PAdES:** gerar comprovante individual assinado e disponibilizar acesso automático após cada marcação e extração de, no mínimo, 48 horas.
+7. **Assinatura real:** provisionar LPA/PA e raízes ICP-Brasil atuais por canal confiável, certificado ICP-Brasil real do desenvolvedor, validar OCSP/LCR e executar verificação independente. O serviço Java tem testes sintéticos, não ensaio com certificado real.
+8. **AFD:** o endpoint continua bloqueado em 503. A cadeia SHA-256 tipo 7 permanece candidata até validação independente; nenhum AFD sem assinatura real deve ser entregue.
+9. **Operação:** sincronismo HLB documentado com desvio máximo de 30 segundos, monitor externo para quedas abruptas, backup/restore testado, redundância e evidências operacionais.
+10. **Documentos e registro:** preencher dados legais reais do empregador e desenvolvedor, obter registro do programa no INPI e emitir Atestado Técnico e Termo de Responsabilidade somente depois de a implementação estar efetivamente conforme.
+
+### Critério de encerramento
+
+O projeto não pode ser declarado pronto para uso legal REP-P enquanto qualquer requisito normativo acima estiver pendente. CI verde comprova apenas os testes automatizados executados; não comprova conformidade jurídica, implantação no Supabase real, HLB, assinatura ICP-Brasil real, registro INPI ou aceitação por auditoria independente.
+
+
+## 8. Fontes oficiais
 
 - MTE — Registro Eletrônico de Ponto: https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/rep
 - MTE — Perguntas e Respostas da Portaria nº 671/2021: https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/Perguntas%20e%20Respostas%20REP
+- MTE — Leiaute AEJ 002, atualizado em 31/07/2026: https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/leiaute-do-arquivo-eletronico-de-jornada-aej.pdf
 - Observatório Nacional — sincronismo público à HLB: https://www.gov.br/observatorio/pt-br/assuntos/areas-de-atuacao/tempo-e-frequencia/acerte-seu-computador-via-internet
-- Observatório Nacional — sincronismo certificado à HLB: https://www.gov.br/pt-br/servicos/sincronismo-certificado-a-hora-legal-brasileira-on
+- Observatório Nacional — sincronismo certificado à Hora Legal Brasileira: https://www.gov.br/pt-br/servicos/sincronismo-certificado-a-hora-legal-brasileira-on
