@@ -128,10 +128,6 @@ begin
     raise exception 'Registro histórico de abono foi removido fisicamente.';
   end if;
 
-  insert into public.employees (full_name, schedule_code, active, pin_hash, cpf)
-  values ('Funcionário de teste', 'A', true, crypt('1234', gen_salt('bf')), '52998224725')
-  returning id, establishment_id into employee_uuid, establishment_uuid;
-
   if establishment_uuid is null then
     raise exception 'Trigger não associou o funcionário ao estabelecimento.';
   end if;
