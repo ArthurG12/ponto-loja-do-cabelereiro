@@ -60,7 +60,7 @@ O teste `server/rep-p-auth.test.js` cobre:
 
 A migration 026 também tem teste para rejeitar `p_action IS NULL`, além dos fluxos de inclusão, correção, auditoria antes/depois, anulação lógica e privilégios.
 
-CI no run 46199759363: jobs `build-and-syntax`, `postgres-migrations` e `signer-java` aprovados.
+CI no run 46199759363: jobs `build-and-syntax`, `postgres-migrations` e `signer-java` aprovados para a etapa de autenticação. Após a migration 027 e seus testes, o run 46199929133 também aprovou os três jobs: `build-and-syntax`, `postgres-migrations` e `signer-java`.
 
 ## Pendências que exigem operação autorizada no staging
 
