@@ -298,7 +298,7 @@ function AdjustPanel({ staff, justifications, onSaved }) {
         <label>Observação<input value={excuse.notes} onChange={(event) => setExcuse({ ...excuse, notes: event.target.value })} placeholder="Opcional. O documento fica guardado na loja." /></label>
         <button className="primary" disabled={busy} type="submit">Salvar abono</button>
       </form>
-      <div className="stack">{justifications.map((item) => <div className="person-row" key={item.id}><div><strong>{staff.find((person) => person.id === item.employee_id)?.full_name}</strong><span>{EXCUSE_LABELS[item.category] || item.category} · {fmtDayKey(dayKeyOf(item.starts_at))} a {fmtDayKey(dayKeyOf(item.ends_at))}{item.notes ? ` · ${item.notes}` : ''}</span></div><button className="secondary" onClick={() => run(() => api.deleteJustification(item.id))}>Remover</button></div>)}</div>
+      <div className="stack">{justifications.map((item) => <div className="person-row" key={item.id}><div><strong>{staff.find((person) => person.id === item.employee_id)?.full_name}</strong><span>{EXCUSE_LABELS[item.category] || item.category} · {fmtDayKey(dayKeyOf(item.starts_at))} a {fmtDayKey(dayKeyOf(item.ends_at))}{item.notes ? ` · ${item.notes}` : ''}</span></div><button className="secondary" onClick={() => { const reason = window.prompt('Informe o motivo do cancelamento deste abono:'); if (reason && reason.trim().length >= 3) run(() => api.deleteJustification(item.id, reason)); }}>Cancelar abono</button></div>)}</div>
     </section>
     <section className="report-panel">
       <h3>Corrigir marcação</h3>
