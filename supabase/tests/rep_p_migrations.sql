@@ -472,6 +472,12 @@ begin
     raise exception 'Backend perdeu acesso à RPC de eventos de disponibilidade.';
   end if;
 
+  if not has_function_privilege('authenticated', 'public.admin_adjust_punch(text,uuid,uuid,public.punch_kind,timestamptz,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.admin_adjust_punch(text,uuid,uuid,public.punch_kind,timestamptz,text)', 'EXECUTE')
+     or has_function_privilege('service_role', 'public.admin_adjust_punch(text,uuid,uuid,public.punch_kind,timestamptz,text)', 'EXECUTE') then
+    raise exception 'Permissões da RPC de correção legada estão incorretas.';
+  end if;
+
   if not has_function_privilege('authenticated', 'public.admin_adjust_rep_clock(uuid,timestamptz,timestamptz)', 'EXECUTE') then
     raise exception 'Administrador autenticado perdeu acesso à RPC de ajuste do relógio.';
   end if;
