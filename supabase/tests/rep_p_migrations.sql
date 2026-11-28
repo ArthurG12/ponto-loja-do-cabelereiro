@@ -13,6 +13,7 @@ declare
   locked_until timestamptz;
   ledger_count integer;
   event_result jsonb;
+  justification_uuid uuid;
 begin
   if has_table_privilege('service_role', 'public.time_marks', 'INSERT')
      or has_table_privilege('service_role', 'public.time_marks', 'UPDATE')
@@ -80,6 +81,52 @@ begin
   update public.profiles set role = 'admin'::public.app_role where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   perform set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', true);
   perform public.admin_set_responsible_cpf('52998224725');
+
+  if has_table_privilege('authenticated', 'public.justifications', 'INSERT')
+     or has_table_privilege('authenticated', 'public.justifications', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.justifications', 'DELETE')
+     or has_table_privilege('service_role', 'public.justifications', 'INSERT')
+     or has_table_privilege('service_role', 'public.justifications', 'UPDATE')
+     or has_table_privilege('service_role', 'public.justifications', 'DELETE') then
+    raise exception 'Abonos não podem receber DML direto pela API.';
+  end if;
+  if not has_function_privilege('authenticated', 'public.admin_create_justification(uuid,text,timestamptz,timestamptz,text)', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'public.admin_void_justification(uuid,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.admin_create_justification(uuid,text,timestamptz,timestamptz,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.admin_void_justification(uuid,text)', 'EXECUTE')
+     or has_function_privilege('service_role', 'public.admin_create_justification(uuid,text,timestamptz,timestamptz,text)', 'EXECUTE')
+     or has_function_privilege('service_role', 'public.admin_void_justification(uuid,text)', 'EXECUTE') then
+    raise exception 'Permissões das RPCs de abono estão incorretas.';
+  end if;
+
+  insert into public.employees (full_name, schedule_code, active, pin_hash, cpf)
+  values ('Funcionário de teste', 'A', true, crypt('1234', gen_salt('bf')), '52998224725')
+  returning id, establishment_id into employee_uuid, establishment_uuid;
+
+  justification_uuid := public.admin_create_justification(
+    employee_uuid, 'atestado', '2026-11-27T00:00:00-03:00'::timestamptz,
+    '2026-11-27T23:59:00-03:00'::timestamptz, 'Documento de teste'
+  );
+  if not exists (
+    select 1 from public.justifications
+    where id = justification_uuid and created_by = auth.uid() and voided_at is null
+  ) then
+    raise exception 'Criação de abono não preservou autor e estado ativo.';
+  end if;
+  if not public.admin_void_justification(justification_uuid, 'Cancelamento de teste') then
+    raise exception 'Cancelamento de abono não retornou sucesso.';
+  end if;
+  if not exists (
+    select 1 from public.justifications
+    where id = justification_uuid and created_by = auth.uid()
+      and voided_by = auth.uid() and voided_at is not null
+      and void_reason = 'Cancelamento de teste'
+  ) then
+    raise exception 'Cancelamento apagou ou não auditou o histórico do abono.';
+  end if;
+  if (select count(*) from public.justifications where id = justification_uuid) <> 1 then
+    raise exception 'Registro histórico de abono foi removido fisicamente.';
+  end if;
 
   insert into public.employees (full_name, schedule_code, active, pin_hash, cpf)
   values ('Funcionário de teste', 'A', true, crypt('1234', gen_salt('bf')), '52998224725')
