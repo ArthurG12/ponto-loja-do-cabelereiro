@@ -58,7 +58,7 @@ A página do MTE disponibiliza versões atualizadas em 31/07/2026:
 | Comprovante | Não há comprovante REP-P assinado | Gerar PDF PAdES por marcação e disponibilizar histórico mínimo de 48 horas |
 | HLB | clock_timestamp() do PostgreSQL, sem prova de sincronismo | Hospedar o serviço de tempo em infraestrutura controlada, sincronizar com ON/HLB, monitorar desvio e guardar evidências operacionais |
 | Disponibilidade | Migration 015 registra eventos 07/08 no início e no encerramento gracioso do backend, com NSR e timestamp DH | Monitor externo para quedas abruptas, eventos de retorno de energia (02), alertas, backup e recuperação |
-| RPCs legadas e acesso | Migration 011 revoga do navegador as RPCs legadas de listagem, PIN e marcação; histórico legado é consultado somente pelo backend | Validar rate limiting e sessões reais Auth; revisar periodicamente grants e advisors do Supabase |
+| RPCs legadas e acesso | Migration 011 revoga do navegador as RPCs legadas de listagem, PIN e marcação; migration 026 reforça correções legadas auditadas; API AFD valida o token por `auth.getUser(accessToken)` e consulta `profiles.role` no backend; testes automatizados cobrem token inválido/revogado (contrato Auth), usuário anônimo, perfil ausente/não-admin e falha de consulta | Executar ensaio de ponta a ponta com contas Auth reais de administrador e colaborador no staging; revisar rate limiting, RLS, grants e advisors do Supabase |
 | Assinatura | Serviço Java CAdES implementado e testado com chaves sintéticas; sem LPA/PA/raízes/certificado real provisionados, sem HSM e sem integração de liberação AFD. | Provisionar raízes ICP-Brasil v5/v12 e LPA/PA atuais; validar certificado real e OCSP/LCR; integrar Node/Java, verificação CMS independente e PAdES do comprovante |
 
 
