@@ -26,7 +26,7 @@ begin
   if p_reason is null or length(btrim(p_reason)) < 3 or length(p_reason) > 500 then
     raise exception 'Informe um motivo entre 3 e 500 caracteres.';
   end if;
-  if p_action not in ('void', 'retime', 'insert') then
+  if p_action is null or p_action not in ('void', 'retime', 'insert') then
     raise exception 'Ajuste inválido.';
   end if;
 
