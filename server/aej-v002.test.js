@@ -10,7 +10,7 @@ const sample = () => ({
     generated_at: '2026-11-30T10:15:00-0300',
   },
   reps: [{ id: '1', type: '3', registration: '12345678901234567' }],
-  links: [{ id: '1', cpf: '12345678909', name: 'Pessoa Teste' }],
+  links: [{ id: '1', cpf: '52998224725', name: 'Pessoa Teste' }],
   schedules: [{ code: 'A', duration_minutes: 480, pairs: [{ start: '0800', end: '1200' }, { start: '1300', end: '1700' }] }],
   marks: [
     { link_id: '1', at: '2026-11-03T08:00:00-0300', rep_id: '1', type: 'E', sequence: 1, source: 'O', schedule_code: 'A' },
@@ -18,7 +18,7 @@ const sample = () => ({
   ],
   esocial_registrations: [{ link_id: '1', registration: 'MATRICULA123' }],
   absences: [{ link_id: '1', kind: '3', date: '2026-11-03', minutes: '30', movement: '1' }],
-  ptrp: { name: 'Ponto Fácil', version: '0.1.0', developer_id_type: '2', developer_document: '12345678909', developer_name: 'Desenvolvedor Teste', developer_email: 'dev@example.com' },
+  ptrp: { name: 'Ponto Fácil', version: '0.1.0', developer_id_type: '2', developer_document: '52998224725', developer_name: 'Desenvolvedor Teste', developer_email: 'dev@example.com' },
 });
 
 test('serializes AEJ 002 as ISO-8859-1 with pipe fields, CRLF and marker', () => {
