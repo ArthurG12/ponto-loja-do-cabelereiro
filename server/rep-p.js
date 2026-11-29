@@ -3,12 +3,14 @@ import { buildAfdV004, candidateType7Hash } from './afd-v004.js';
 
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const authAnonKey = process.env.SUPABASE_ANON_KEY || '';
 const collectorId = process.env.REP_COLLECTOR_ID || '';
 const collectorType = process.env.REP_COLLECTOR_TYPE || '';
 const establishmentId = process.env.REP_ESTABLISHMENT_ID || '';
 const establishmentIdIsValid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(establishmentId);
 const configured = /^https:\/\//.test(supabaseUrl)
   && serviceRoleKey.length >= 20
+  && authAnonKey.length >= 20
   && collectorId.trim().length >= 3
   && ['01', '02', '03', '04', '05'].includes(collectorType)
   && establishmentIdIsValid;
@@ -23,7 +25,7 @@ const allowedTypes = new Set(['entrada', 'saida_intervalo', 'retorno_intervalo',
 
 export async function registerRepPunch(input) {
   if (!configured || !supabase) {
-    return { ok: false, error: 'Registro REP-P indisponível: configure SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, REP_COLLECTOR_ID, REP_COLLECTOR_TYPE e REP_ESTABLISHMENT_ID no servidor.' };
+    return { ok: false, error: 'Registro REP-P indisponível: configure SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY, REP_COLLECTOR_ID, REP_COLLECTOR_TYPE e REP_ESTABLISHMENT_ID no servidor.' };
   }
 
   const employeeId = String(input?.employeeId || '');
@@ -271,8 +273,6 @@ export async function recordRepServiceEvent(eventCode) {
 
 
 const AFD_V004_HASH_VERSION = 'afd-v004-fixed-concat-candidate-v1';
-const authAnonKey = process.env.SUPABASE_ANON_KEY || '';
-
 export async function authenticateRepAdmin(accessToken, dependencies = {}) {
   const isConfigured = dependencies.isConfigured ?? configured;
   const adminClient = dependencies.adminClient ?? supabase;
