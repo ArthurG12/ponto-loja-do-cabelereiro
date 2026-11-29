@@ -3,7 +3,7 @@
 
 begin;
 
-revoke all on function public.admin_save_employee(uuid, text, text, boolean, text, text)
+revoke all on function public.admin_save_employee(uuid, text, text, text, boolean, text, text)
   from public, anon, authenticated;
 
 grant execute on function public.admin_save_employee(uuid, text, text, text, boolean, text, text)
