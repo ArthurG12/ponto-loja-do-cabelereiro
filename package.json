@@ -3,7 +3,30 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "scripts": {"dev": "node scripts/dev.mjs", "build": "vite build", "preview": "vite preview --host 0.0.0.0"},
-  "dependencies": {"@supabase/supabase-js": "^2.57.0", "vite": "^7.1.7", "react": "^19.1.1", "react-dom": "^19.1.1", "lucide-react": "^0.468.0"},
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "start:rep-p": "node server/rep-p-server.js",
+    "check:rep-p": "node --check server/rep-p-server.js && node --check server/rep-p.js && node --check server/aej-export.js && node --check server/espelho.js",
+    "test:rep-p": "node --test server/rep-p-server.test.js",
+    "test:auth": "node --test server/rep-p-auth.test.js",
+    "test:afd": "node --test server/afd-v004.test.js",
+    "test:cades": "node --test server/cades-signer-client.test.js",
+    "test:aej": "node --test server/aej-v002.test.js",
+    "test:aej-schedules": "node --test server/aej-schedules.test.js",
+    "test:cnpj": "node --test server/cnpj.test.js",
+    "test:aej-build": "node --test server/aej-build.test.js",
+    "test:aej-export": "node --test server/aej-export.test.js",
+    "test:espelho": "node --test server/espelho.test.js",
+    "test:time": "node --test src/time.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.0",
+    "vite": "^7.1.7",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "lucide-react": "^0.468.0"
+  },
   "devDependencies": {}
 }

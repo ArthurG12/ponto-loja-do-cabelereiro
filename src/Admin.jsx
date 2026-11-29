@@ -10,6 +10,7 @@ import {
 const TABS = [
   ['hoje', 'Hoje'],
   ['equipe', 'Equipe'],
+  ['empregador', 'Empregador'],
   ['mes', 'Apuração'],
   ['ajustes', 'Ajustes'],
 ];
@@ -94,19 +95,21 @@ export default function Admin({ onClose, onNotice }) {
     sum.lateDays += report.totals.lateDays;
     sum.incomplete += report.totals.incomplete;
     sum.missing += report.totals.missing;
+    sum.reviewRequired += report.totals.reviewRequired || 0;
     sum.balance += report.totals.balance;
     return sum;
-  }, { overtime: 0, lateDays: 0, incomplete: 0, missing: 0, balance: 0 });
+  }, { overtime: 0, lateDays: 0, incomplete: 0, missing: 0, reviewRequired: 0, balance: 0 });
 
   function exportPunches() {
-    const rows = [['Colaboradora', 'Data', 'Horário', 'Marcação', 'Origem']];
+    const rows = [['Colaboradora', 'Data', 'Horário', 'Marcação', 'Origem', 'NSR']];
     punches.filter((punch) => !punch.voided_at && (filterPerson === 'all' || punch.employee_id === filterPerson))
       .forEach((punch) => rows.push([
         staff.find((person) => person.id === punch.employee_id)?.full_name || 'Colaboradora',
         fmtDate(new Date(punch.recorded_at)),
         fmtTime(new Date(punch.recorded_at)),
         PUNCH_LABELS[punch.punch_type] || punch.punch_type,
-        punch.source === 'ajuste' ? 'Ajuste' : 'Tablet',
+        punch.source === 'ajuste' ? 'Ajuste' : punch.nsr ? 'REP-P' : 'Tablet',
+        punch.nsr || '',
       ]));
     downloadCsv(`ponto-batidas-${month}.csv`, rows);
   }
@@ -115,7 +118,9 @@ export default function Admin({ onClose, onNotice }) {
     const rows = [['Colaboradora', 'Data', 'Entrada', 'Saída almoço', 'Retorno', 'Saída', 'Previsto', 'Trabalhado', 'Saldo', 'Atraso', 'Observação']];
     reports.forEach((report) => {
       report.rows.forEach((row) => {
-        const note = row.excuseLabel || (row.missing ? 'Sem registro' : row.incomplete ? 'Incompleto' : row.open ? 'Em aberto' : '');
+        const note = row.excused && row.balance == null
+          ? `${row.excuseLabel} — revisar classificação`
+          : row.excuseLabel || (row.missing ? 'Sem registro' : row.incomplete ? 'Incompleto' : row.open ? 'Em aberto' : '');
         rows.push([
           report.person.full_name,
           fmtDayKey(row.dayKey),
@@ -130,7 +135,11 @@ export default function Admin({ onClose, onNotice }) {
           note,
         ]);
       });
-      rows.push([report.person.full_name, 'Total do mês', '', '', '', '', fmtHours(report.totals.expected), fmtHours(report.totals.worked), fmtHours(report.totals.balance), `${report.totals.lateDays} dia(s)`, report.totals.incomplete ? `${report.totals.incomplete} incompleto(s)` : '']);
+      const totalNotes = [
+        report.totals.incomplete ? `${report.totals.incomplete} incompleto(s)` : '',
+        report.totals.reviewRequired ? `${report.totals.reviewRequired} justificativa(s) para revisar` : '',
+      ].filter(Boolean).join('; ');
+      rows.push([report.person.full_name, 'Total do mês', '', '', '', '', fmtHours(report.totals.expected), fmtHours(report.totals.worked), fmtHours(report.totals.balance), `${report.totals.lateDays} dia(s)`, totalNotes]);
     });
     downloadCsv(`ponto-apuracao-${month}.csv`, rows);
   }
@@ -144,6 +153,7 @@ export default function Admin({ onClose, onNotice }) {
     {booting ? <div className="empty">Carregando registros…</div> : <>
       {tab === 'hoje' && <TodayBoard board={board} punches={todayPunches} day={day} />}
       {tab === 'equipe' && <TeamPanel staff={staff} onSaved={reload} />}
+      {tab === 'empregador' && <EmployerPanel onSaved={reload} />}
       {tab === 'mes' && <MonthPanel month={month} setMonth={setMonth} staff={staff} filterPerson={filterPerson} setFilterPerson={setFilterPerson} reports={reports} totals={teamTotals} openId={openId} setOpenId={setOpenId} onExportPunches={exportPunches} onExportApuration={exportApuration} />}
       {tab === 'ajustes' && <AdjustPanel staff={staff} justifications={justifications} onSaved={reload} />}
     </>}
@@ -167,6 +177,106 @@ function TodayBoard({ board, punches, day }) {
   })}</div>;
 }
 
+function EmployerPanel({ onSaved }) {
+  const [establishment, setEstablishment] = useState(null);
+  const [form, setForm] = useState(null);
+  const [responsibleCpf, setResponsibleCpf] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    api.getEstablishment().then((result) => {
+      if (!active) return;
+      if (!result.ok || !result.establishment) {
+        setError(result.error || 'Não foi possível carregar o estabelecimento.');
+      } else {
+        setEstablishment(result.establishment);
+        setForm({
+          id: result.establishment.id,
+          employer_id_type: result.establishment.employer_id_type || '1',
+          employer_document: result.establishment.employer_document || '',
+          cno_caepf: result.establishment.cno_caepf || '',
+          legal_name: result.establishment.legal_name || '',
+          service_location: result.establishment.service_location || '',
+        });
+      }
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function saveResponsible(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const result = await api.setResponsibleCpf(responsibleCpf);
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setResponsibleCpf('');
+    setNotice('CPF do responsável salvo. O número não é exibido novamente nesta tela.');
+  }
+
+  async function saveEmployer(event) {
+    event.preventDefault();
+    if (!form || !establishment?.id) return;
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const result = await api.saveEstablishment(form);
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setNotice('Dados do empregador salvos e evento AFD tipo 2 registrado.');
+    onSaved();
+  }
+
+  if (loading) return <section className="report-panel"><div className="empty">Carregando dados do estabelecimento…</div></section>;
+  if (!form) return <section className="report-panel"><p className="error">{error || 'Estabelecimento não disponível.'}</p></section>;
+
+  return <section className="report-panel">
+    <h3>Identificação do empregador</h3>
+    <p className="muted">Informe os dados reais da Loja do Cabeleireiro. A gravação é protegida por sessão administrativa e gera o evento cadastral correspondente no livro REP-P.</p>
+    <form className="form-card" onSubmit={saveResponsible}>
+      <label>CPF do responsável
+        <input inputMode="numeric" autoComplete="off" value={responsibleCpf} onChange={(event) => setResponsibleCpf(event.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="11 números" required maxLength={11} />
+      </label>
+      <button className="secondary" type="submit" disabled={busy}>Salvar CPF do responsável</button>
+    </form>
+    <form className="form-card" onSubmit={saveEmployer}>
+      <label>Tipo de identificação do empregador
+        <select value={form.employer_id_type} onChange={(event) => {
+          const type = event.target.value;
+          const document = type === '1'
+            ? form.employer_document.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14)
+            : form.employer_document.replace(/\D/g, '').slice(0, 11);
+          setForm({ ...form, employer_id_type: type, employer_document: document });
+        }}>
+          <option value="1">CNPJ</option>
+          <option value="2">CPF</option>
+        </select>
+      </label>
+      <label>{form.employer_id_type === '1' ? 'CNPJ' : 'CPF do empregador'}
+        <input inputMode={form.employer_id_type === '1' ? 'text' : 'numeric'} autoComplete="off" autoCapitalize="characters" spellCheck={false} value={form.employer_document} onChange={(event) => setForm({ ...form, employer_document: form.employer_id_type === '1' ? event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14) : event.target.value.replace(/\D/g, '').slice(0, 11) })} required maxLength={form.employer_id_type === '1' ? 14 : 11} placeholder={form.employer_id_type === '1' ? '14 posições (letras e números)' : '11 números'} />
+      </label>
+      <label>CAEPF ou CNO (se aplicável)
+        <input inputMode="numeric" autoComplete="off" value={form.cno_caepf} onChange={(event) => setForm({ ...form, cno_caepf: event.target.value.replace(/\D/g, '').slice(0, 14) })} />
+      </label>
+      <label>Razão social ou nome do empregador
+        <input value={form.legal_name} onChange={(event) => setForm({ ...form, legal_name: event.target.value.slice(0, 150) })} required maxLength={150} />
+      </label>
+      <label>Local de prestação dos serviços
+        <input value={form.service_location} onChange={(event) => setForm({ ...form, service_location: event.target.value.slice(0, 100) })} required maxLength={100} />
+      </label>
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="success">{notice}</p>}
+      <button className="primary" type="submit" disabled={busy}>{busy ? 'Salvando…' : 'Salvar dados do empregador'}</button>
+    </form>
+  </section>;
+}
+
 function TeamPanel({ staff, onSaved }) {
   const [form, setForm] = useState(null);
   const [error, setError] = useState('');
@@ -174,7 +284,7 @@ function TeamPanel({ staff, onSaved }) {
 
   function edit(person) {
     setError('');
-    setForm({ id: person.id, full_name: person.full_name, schedule_code: person.schedule_code || 'A', pin: '', active: person.active });
+    setForm({ id: person.id, full_name: person.full_name, schedule_code: person.schedule_code || 'A', cpf: person.cpf || '', esocial_registration: person.esocial_registration || '', pin: '', active: person.active });
   }
 
   async function save(event) {
@@ -194,9 +304,11 @@ function TeamPanel({ staff, onSaved }) {
   }
 
   return <section className="report-panel">
-    <div className="panel-head"><h3>Colaboradoras</h3><button className="primary" onClick={() => { setError(''); setForm({ id: null, full_name: '', schedule_code: 'A', pin: '', active: true }); }}><UserPlus size={16} /> Nova colaboradora</button></div>
+    <div className="panel-head"><h3>Colaboradoras</h3><button className="primary" onClick={() => { setError(''); setForm({ id: null, full_name: '', schedule_code: 'A', cpf: '', esocial_registration: '', pin: '', active: true }); }}><UserPlus size={16} /> Nova colaboradora</button></div>
     {form && <form className="form-card" onSubmit={save}>
       <label>Nome<input value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} required minLength={3} /></label>
+      <label>CPF<input inputMode="numeric" autoComplete="off" value={form.cpf || ''} onChange={(event) => setForm({ ...form, cpf: event.target.value.replace(/\D/g, '').slice(0, 11) })} placeholder="11 números" required maxLength={11} disabled={Boolean(form.id && form.cpf)} /></label>
+      <label>Matrícula eSocial (se aplicável)<input autoComplete="off" value={form.esocial_registration || ''} onChange={(event) => setForm({ ...form, esocial_registration: event.target.value.slice(0, 30) })} maxLength={30} placeholder="Até 30 caracteres" /></label>
       <div className="choice">{['A', 'B'].map((code) => <label key={code} className={form.schedule_code === code ? 'selected' : ''}><input type="radio" name="schedule" checked={form.schedule_code === code} onChange={() => setForm({ ...form, schedule_code: code })} /><strong>{SCHEDULE_INFO[code].label}</strong><span>{SCHEDULE_INFO[code].detail}</span></label>)}</div>
       <label>{form.id ? 'Nova senha' : 'Senha numérica'}<input inputMode="numeric" autoComplete="new-password" value={form.pin} onChange={(event) => setForm({ ...form, pin: event.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder={form.id ? 'Em branco mantém a senha atual' : '4 a 6 números'} required={!form.id} /></label>
         {error && <p className="error">{error}</p>}
@@ -216,6 +328,7 @@ function MonthPanel({ month, setMonth, staff, filterPerson, setFilterPerson, rep
       <div className="stat"><span>Dias com atraso</span><strong>{totals.lateDays}</strong></div>
     </div>
     {totals.incomplete > 0 && <p className="warn">{totals.incomplete} dia(s) com marcação incompleta. O saldo desses dias fica de fora até o ajuste.</p>}
+    {(totals.reviewRequired || 0) > 0 && <p className="warn">{totals.reviewRequired} dia(s) com justificativas que exigem conferência. O sistema não presume abono integral nem calcula saldo automaticamente.</p>}
     <div className="filters">
       <label>Competência<input type="month" value={month} onChange={(event) => event.target.value && setMonth(event.target.value)} /></label>
       <label>Colaboradora<select value={filterPerson} onChange={(event) => setFilterPerson(event.target.value)}><option value="all">Todas</option>{staff.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}</select></label>
@@ -226,12 +339,12 @@ function MonthPanel({ month, setMonth, staff, filterPerson, setFilterPerson, rep
     <div className="stack report-list">{reports.map((report) => <article key={report.person.id}>
       <button className="person-row report-summary" onClick={() => setOpenId(openId === report.person.id ? null : report.person.id)}>
         <div><strong>{report.person.full_name}</strong><span>Previsto {fmtHours(report.totals.expected)} · Trabalhado {fmtHours(report.totals.worked)}</span></div>
-        <div className="summary-pills"><span>Saldo {fmtHours(report.totals.balance)}</span><span>Extra {fmtHours(report.totals.overtime)}</span>{report.totals.lateDays > 0 && <span>{report.totals.lateDays} atraso(s)</span>}{report.totals.incomplete > 0 && <span>{report.totals.incomplete} incompleto(s)</span>}</div>
+        <div className="summary-pills"><span>Saldo {fmtHours(report.totals.balance)}</span><span>Extra {fmtHours(report.totals.overtime)}</span>{report.totals.lateDays > 0 && <span>{report.totals.lateDays} atraso(s)</span>}{report.totals.incomplete > 0 && <span>{report.totals.incomplete} incompleto(s)</span>}{(report.totals.reviewRequired || 0) > 0 && <span>{report.totals.reviewRequired} justificativa(s) para revisar</span>}</div>
       </button>
       {openId === report.person.id && <div className="day-list">{report.rows.map((row) => <div className="day-row" key={row.dayKey}>
         <div><strong>{fmtDayKey(row.dayKey)}</strong><small>{weekdayName(row.dayKey)}</small></div>
         <div className="day-punches">{row.sequence.map((type) => <span key={type}>{SHORT[type]} {punchTime(row, type)}</span>)}</div>
-        <div className="day-balance"><span>Previsto {fmtHours(row.expected)}</span><span>Feito {fmtHours(row.worked)}</span><strong>{row.balance == null ? (row.missing ? 'Sem registro' : row.open ? 'Em aberto' : 'Incompleto') : fmtHours(row.balance)}</strong>{row.late > 0 && <small>Atraso {row.late} min</small>}{row.excuseLabel && <small>{row.excuseLabel}</small>}</div>
+        <div className="day-balance"><span>Previsto {fmtHours(row.expected)}</span><span>Feito {fmtHours(row.worked)}</span><strong>{row.balance == null ? (row.missing ? 'Sem registro' : row.open ? 'Em aberto' : row.excused ? 'Revisar justificativa' : 'Incompleto') : fmtHours(row.balance)}</strong>{row.late > 0 && <small>Atraso {row.late} min</small>}{row.excuseLabel && <small>{row.excuseLabel}</small>}</div>
       </div>)}{!report.rows.length && <p className="muted">Nenhum dia com jornada ou marcação neste mês.</p>}</div>}
     </article>)}</div>
     <p className="small-print">A apuração usa as jornadas A e B da loja. Domingo não tem horário previsto; se alguém registrar ponto, o tempo entra como saldo. Isto é controle interno, não um registrador de ponto homologado.</p>
@@ -288,7 +401,7 @@ function AdjustPanel({ staff, justifications, onSaved }) {
   return <div className="adjust-grid">
     <section className="report-panel">
       <h3>Abonar dia</h3>
-      <p className="muted">Atestado ou folga tira a jornada prevista do saldo. Se a pessoa mesmo assim trabalhar, as horas feitas continuam aparecendo.</p>
+      <p className="muted">Registre o período documental. Somente um abono que cubra o dia inteiro, sem marcações naquele dia, zera a jornada prevista. Se houver justificativa parcial, sobreposta ou marcações, o painel exige revisão e não calcula saldo automaticamente.</p>
       <form className="form-card" onSubmit={(event) => { event.preventDefault(); run(() => api.saveJustification(excuse)); }}>
         <label>Colaboradora<select value={excuse.employee_id} onChange={(event) => setExcuse({ ...excuse, employee_id: event.target.value })} required><option value="">Selecione</option>{staff.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
         <label>Motivo<select value={excuse.category} onChange={(event) => setExcuse({ ...excuse, category: event.target.value })}>{Object.entries(EXCUSE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -296,11 +409,11 @@ function AdjustPanel({ staff, justifications, onSaved }) {
         <label>Observação<input value={excuse.notes} onChange={(event) => setExcuse({ ...excuse, notes: event.target.value })} placeholder="Opcional. O documento fica guardado na loja." /></label>
         <button className="primary" disabled={busy} type="submit">Salvar abono</button>
       </form>
-      <div className="stack">{justifications.map((item) => <div className="person-row" key={item.id}><div><strong>{staff.find((person) => person.id === item.employee_id)?.full_name}</strong><span>{EXCUSE_LABELS[item.category] || item.category} · {fmtDayKey(dayKeyOf(item.starts_at))} a {fmtDayKey(dayKeyOf(item.ends_at))}{item.notes ? ` · ${item.notes}` : ''}</span></div><button className="secondary" onClick={() => run(() => api.deleteJustification(item.id))}>Remover</button></div>)}</div>
+      <div className="stack">{justifications.map((item) => <div className="person-row" key={item.id}><div><strong>{staff.find((person) => person.id === item.employee_id)?.full_name}</strong><span>{EXCUSE_LABELS[item.category] || item.category} · {fmtDayKey(dayKeyOf(item.starts_at))} a {fmtDayKey(dayKeyOf(item.ends_at))}{item.notes ? ` · ${item.notes}` : ''}</span></div><button className="secondary" onClick={() => { const reason = window.prompt('Informe o motivo do cancelamento deste abono:'); if (reason && reason.trim().length >= 3) run(() => api.deleteJustification(item.id, reason)); }}>Cancelar abono</button></div>)}</div>
     </section>
     <section className="report-panel">
       <h3>Corrigir marcação</h3>
-      <p className="muted">Use quando alguém esqueceu de bater o ponto ou o horário ficou errado. O motivo fica registrado.</p>
+      <p className="muted">Use para tratar registros legados. Marcações originais REP-P são imutáveis e não podem ser alteradas ou anuladas nesta tela.</p>
       <div className="form-card">
         <div className="two">
           <label>Colaboradora<select value={adjust.employee_id} onChange={(event) => setAdjust({ ...adjust, employee_id: event.target.value })}><option value="">Selecione</option>{staff.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
@@ -308,7 +421,7 @@ function AdjustPanel({ staff, justifications, onSaved }) {
         </div>
         <label>Motivo do ajuste<input value={adjust.reason} onChange={(event) => setAdjust({ ...adjust, reason: event.target.value })} placeholder="Ex.: esqueceu de bater a saída no movimento do fechamento" /></label>
         {error && <p className="error">{error}</p>}
-        <div className="stack">{dayPunches.map((punch) => <div className="person-row" key={punch.id}><div><strong>{PUNCH_LABELS[punch.punch_type]}</strong><span>{punch.source === 'ajuste' ? 'Incluída pelo administrador' : 'Batida no tablet'}</span></div><div className="row-actions"><input type="time" value={times[punch.id] || ''} onChange={(event) => setTimes({ ...times, [punch.id]: event.target.value })} /><button className="secondary" disabled={busy} onClick={() => run(() => api.adjustPunch({ action: 'retime', punch_id: punch.id, employee_id: adjust.employee_id, day: adjust.day, time: times[punch.id], reason: adjust.reason }))}>Salvar horário</button><button className="secondary danger" disabled={busy} onClick={() => run(() => api.adjustPunch({ action: 'void', punch_id: punch.id, reason: adjust.reason }))}>Anular</button></div></div>)}</div>
+        <div className="stack">{dayPunches.map((punch) => <div className="person-row" key={punch.id}><div><strong>{PUNCH_LABELS[punch.punch_type]}</strong><span>{punch.nsr ? `Registro original REP-P · NSR ${punch.nsr}` : punch.source === 'ajuste' ? 'Incluída pelo administrador' : 'Registro legado'}</span></div>{punch.nsr ? <span className="muted">Imutável — tratamento separado necessário</span> : <div className="row-actions"><input type="time" value={times[punch.id] || ''} onChange={(event) => setTimes({ ...times, [punch.id]: event.target.value })} /><button className="secondary" disabled={busy} onClick={() => run(() => api.adjustPunch({ action: 'retime', punch_id: punch.id, employee_id: adjust.employee_id, day: adjust.day, time: times[punch.id], reason: adjust.reason }))}>Salvar horário</button><button className="secondary danger" disabled={busy} onClick={() => run(() => api.adjustPunch({ action: 'void', punch_id: punch.id, reason: adjust.reason }))}>Anular</button></div>}</div>)}</div>
         {adjust.employee_id && available.length > 0 && <div className="add-punch"><label>Incluir marcação que faltou<select value={available.includes(adjust.punch_type) ? adjust.punch_type : available[0]} onChange={(event) => setAdjust({ ...adjust, punch_type: event.target.value })}>{available.map((type) => <option key={type} value={type}>{PUNCH_LABELS[type]}</option>)}</select></label><label>Horário de Brasília<input type="time" value={adjust.time} onChange={(event) => setAdjust({ ...adjust, time: event.target.value })} /></label><button className="primary" disabled={busy} onClick={() => run(() => api.adjustPunch({ action: 'insert', employee_id: adjust.employee_id, day: adjust.day, punch_type: available.includes(adjust.punch_type) ? adjust.punch_type : available[0], time: adjust.time, reason: adjust.reason }))}>Incluir</button></div>}
         {adjust.employee_id && !available.length && dayPunches.length > 0 && <p className="muted">As marcações deste dia já estão completas.</p>}
       </div>

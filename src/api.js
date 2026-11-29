@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { saoPauloParts, wallToIso } from './time.js';
+import { dayRange, saoPauloParts, wallToIso } from './time.js';
 import { sqliteApi } from './sqlite-api.js';
 
 export function randomId() {
@@ -18,6 +18,7 @@ function configured(url, key) {
 }
 
 export const remote = configured(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
+const repApiUrl = (import.meta.env.VITE_REP_API_URL || '').replace(/\/+$/, '');
 export const supabase = remote ? createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY) : null;
 
 function messageFrom(error, fallback) {
@@ -26,10 +27,29 @@ function messageFrom(error, fallback) {
   return raw.replace(/^P0001:\s*/, '');
 }
 
+async function adminRequest(path) {
+  if (!repApiUrl) return { ok: false, error: 'Servidor administrativo REP-P não configurado.' };
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token) return { ok: false, error: 'Sessão administrativa expirada.' };
+  try {
+    const response = await fetch(`${repApiUrl}${path}`, {
+      headers: { authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    const result = await response.json();
+    if (!response.ok || result?.ok !== true) {
+      return { ok: false, error: result?.error || 'Consulta administrativa indisponível.' };
+    }
+    return result;
+  } catch {
+    return { ok: false, error: 'Servidor administrativo REP-P indisponível.' };
+  }
+}
+
 async function remoteStaff() {
-  const { data, error } = await supabase.from('employees').select('id,full_name,schedule_code,active,photo_url').order('full_name');
-  if (error) return { ok: false, error: messageFrom(error, 'Não foi possível carregar a equipe.'), employees: [] };
-  return { ok: true, employees: data || [] };
+  const result = await adminRequest('/api/rep-p/admin/employees');
+  return { ok: result.ok, error: result.error, employees: result.employees || [] };
 }
 
 const remoteApi = {
@@ -37,21 +57,19 @@ const remoteApi = {
   adminConfigured() { return true; },
   async refreshStatus() { return { ok: true, adminConfigured: true }; },
   async isAdminUnlocked() {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) return false;
-    const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.session.user.id).maybeSingle();
-    return profile?.role === 'admin';
+    const result = await adminRequest('/api/rep-p/admin/session');
+    return result.ok === true;
   },
   async setupAdmin() {
     return { ok: false, error: 'Crie o administrador no Supabase, como explica o README.' };
   },
   async adminLogin({ email, password }) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { ok: false, error: 'Não foi possível entrar. Confira e-mail e senha.' };
-    const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
-    if (profile?.role !== 'admin') {
+    const authorization = await adminRequest('/api/rep-p/admin/session');
+    if (!authorization.ok) {
       await supabase.auth.signOut();
-      return { ok: false, error: 'Esta conta não possui permissão de administrador.' };
+      return { ok: false, error: authorization.error || 'Esta conta não possui permissão de administrador.' };
     }
     return { ok: true };
   },
@@ -59,44 +77,105 @@ const remoteApi = {
     await supabase.auth.signOut();
   },
   async listActiveEmployees() {
-    const { data, error } = await supabase.rpc('list_active_employees');
-    if (error) return { ok: false, error: 'Não foi possível carregar as colaboradoras. Confira o banco de dados.', employees: [] };
-    return { ok: true, employees: data || [] };
+    if (!repApiUrl) {
+      return { ok: false, error: 'Servidor REP-P não configurado. A lista de colaboradores está indisponível.', employees: [] };
+    }
+    try {
+      const response = await fetch(`${repApiUrl}/api/rep-p/employees`, { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok || !result?.ok) {
+        return { ok: false, error: result?.error || 'Não foi possível carregar a equipe.', employees: [] };
+      }
+      return { ok: true, employees: result.employees || [] };
+    } catch {
+      return { ok: false, error: 'Servidor REP-P indisponível. Não foi possível carregar a equipe.', employees: [] };
+    }
   },
   listStaff: remoteStaff,
-  async verifyPin(employeeId, pin) {
-    const { error } = await supabase.rpc('verify_employee_pin', { employee_uuid: employeeId, submitted_pin: pin });
-    if (error) return { ok: false, error: messageFrom(error, 'Senha inválida ou acesso indisponível.') };
+  async verifyPin() {
+    // A validação real do PIN ocorre no backend REP-P ao consultar as marcações.
+    if (!repApiUrl) return { ok: false, error: 'Servidor REP-P não configurado. A marcação está bloqueada.' };
     return { ok: true };
   },
   async todayPunches(employeeId, pin) {
-    const { data, error } = await supabase.rpc('list_employee_punches', {
-      employee_uuid: employeeId,
-      submitted_pin: pin,
-      p_day: saoPauloParts().dayKey,
-    });
-    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível carregar as marcações de hoje.') };
-    return { ok: true, punches: data || [] };
+    // Quando o REP-P está configurado, valida primeiro no backend oficial.
+    // Assim, PIN inválido/ bloqueado é contabilizado pela RPC REP-P, que
+    // retorna JSON em vez de lançar exceção (e perder a atualização no rollback).
+    let repPunches = [];
+    if (repApiUrl) {
+      try {
+        const response = await fetch(`${repApiUrl}/api/rep-p/today`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ employeeId, pin, day: saoPauloParts().dayKey }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.ok) {
+          return { ok: false, error: result?.error || 'Não foi possível carregar as marcações REP-P.' };
+        }
+        repPunches = result.punches || [];
+      } catch {
+        return { ok: false, error: 'Servidor REP-P indisponível. Não foi possível consultar as marcações.' };
+      }
+    }
+
+    return {
+      ok: true,
+      punches: repPunches.sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at)),
+    };
   },
   async registerPunch(employeeId, pin, type, requestId) {
-    const { data, error } = await supabase.rpc('register_punch', {
-      employee_uuid: employeeId,
-      submitted_pin: pin,
-      requested_type: type,
-      client_request_id: requestId,
-    });
-    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível registrar.') };
-    return { ok: true, punch: data };
+    if (repApiUrl) {
+      try {
+        const response = await fetch(`${repApiUrl}/api/rep-p/register`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ employeeId, pin, type, requestId }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.ok) {
+          return { ok: false, error: result?.error || 'Não foi possível registrar a marcação.' };
+        }
+        return result;
+      } catch {
+        return { ok: false, error: 'Servidor de registro indisponível. A marcação não foi registrada.' };
+      }
+    }
+
+    return { ok: false, error: 'Servidor REP-P não configurado. A marcação não foi registrada.' };
   },
   async punchesBetween(start, end) {
-    const { data, error } = await supabase.from('punches').select('id,employee_id,punch_type,recorded_at,source,voided_at,void_reason').gte('recorded_at', start).lt('recorded_at', end).order('recorded_at');
-    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível carregar os registros.'), punches: [] };
-    return { ok: true, punches: data || [] };
+    const query = new URLSearchParams({ start, end });
+    const result = await adminRequest(`/api/rep-p/admin/punches?${query.toString()}`);
+    return { ok: result.ok, error: result.error, punches: result.punches || [] };
   },
   async justificationsBetween(start, end) {
-    const { data, error } = await supabase.from('justifications').select('id,employee_id,category,starts_at,ends_at,notes').lte('starts_at', end).gte('ends_at', start);
-    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível carregar os abonos.'), justifications: [] };
-    return { ok: true, justifications: data || [] };
+    const query = new URLSearchParams({ start, end });
+    const result = await adminRequest(`/api/rep-p/admin/justifications?${query.toString()}`);
+    return { ok: result.ok, error: result.error, justifications: result.justifications || [] };
+  },
+  async getEstablishment() {
+    const result = await adminRequest('/api/rep-p/admin/establishment');
+    return { ok: result.ok, error: result.error, establishment: result.establishment || null };
+  },
+  async setResponsibleCpf(cpf) {
+    const normalized = String(cpf || '').replace(/\D/g, '');
+    if (normalized.length !== 11) return { ok: false, error: 'Informe os 11 dígitos do CPF do responsável.' };
+    const { error } = await supabase.rpc('admin_set_responsible_cpf', { p_cpf: normalized });
+    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar o CPF do responsável.') };
+    return { ok: true };
+  },
+  async saveEstablishment(input) {
+    const { error } = await supabase.rpc('admin_save_establishment', {
+      p_establishment_id: input.id,
+      p_employer_id_type: input.employer_id_type,
+      p_employer_document: input.employer_id_type === '1' ? String(input.employer_document || '').toUpperCase().replace(/[^A-Z0-9]/g, '') : String(input.employer_document || '').replace(/\D/g, ''),
+      p_cno_caepf: String(input.cno_caepf || '').replace(/\D/g, '') || null,
+      p_legal_name: input.legal_name,
+      p_service_location: input.service_location,
+    });
+    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar os dados do empregador.') };
+    return { ok: true };
   },
   async saveEmployee(input) {
     const { error } = await supabase.rpc('admin_save_employee', {
@@ -105,6 +184,8 @@ const remoteApi = {
       p_schedule: input.schedule_code,
       p_pin: input.pin || null,
       p_active: input.active !== false,
+      p_cpf: String(input.cpf || '').replace(/\D/g, ''),
+      p_esocial_registration: String(input.esocial_registration || '').trim() || null,
     });
     if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar a colaboradora.') };
     return { ok: true };
@@ -113,21 +194,25 @@ const remoteApi = {
     if (!input.employee_id || !input.starts_on || !input.ends_on || input.ends_on < input.starts_on) {
       return { ok: false, error: 'Informe a colaboradora e o período do abono.' };
     }
-    const { data: session } = await supabase.auth.getSession();
-    const { error } = await supabase.from('justifications').insert({
-      employee_id: input.employee_id,
-      category: input.category,
-      starts_at: `${input.starts_on}T00:00:00-03:00`,
-      ends_at: `${input.ends_on}T23:59:00-03:00`,
-      notes: input.notes?.trim() || '',
-      created_by: session.session?.user?.id || null,
+    const { error } = await supabase.rpc('admin_create_justification', {
+      p_employee_id: input.employee_id,
+      p_category: input.category,
+      p_starts_at: `${input.starts_on}T00:00:00-03:00`,
+      p_ends_at: dayRange(input.ends_on).end,
+      p_notes: input.notes?.trim() || '',
     });
     if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar o abono.') };
     return { ok: true };
   },
-  async deleteJustification(id) {
-    const { error } = await supabase.from('justifications').delete().eq('id', id);
-    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível remover o abono.') };
+  async deleteJustification(id, reason) {
+    if (!reason || reason.trim().length < 3) {
+      return { ok: false, error: 'Informe o motivo do cancelamento do abono.' };
+    }
+    const { error } = await supabase.rpc('admin_void_justification', {
+      p_id: id,
+      p_reason: reason.trim(),
+    });
+    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível cancelar o abono.') };
     return { ok: true };
   },
   async adjustPunch(input) {
