@@ -87,3 +87,14 @@ test('does not calculate a normal balance when marks coexist with a justificatio
   assert.equal(day.balance_minutes, null);
   assert.equal(day.expected_minutes, 480);
 });
+
+
+test('fails closed when effective schedule history conflicts at the same instant', () => {
+  const data = input();
+  data.history.push({
+    employee_id: 'employee-1',
+    schedule_code: 'B',
+    valid_from: '2026-01-01T00:00:00-03:00',
+  });
+  assert.throws(() => buildEspelhoPreview(data), /Histórico contratual conflitante/);
+});
