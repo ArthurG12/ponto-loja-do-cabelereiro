@@ -240,7 +240,13 @@ function EmployerPanel({ onSaved }) {
     </form>
     <form className="form-card" onSubmit={saveEmployer}>
       <label>Tipo de identificação do empregador
-        <select value={form.employer_id_type} onChange={(event) => setForm({ ...form, employer_id_type: event.target.value })}>
+        <select value={form.employer_id_type} onChange={(event) => {
+          const type = event.target.value;
+          const document = type === '1'
+            ? form.employer_document.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14)
+            : form.employer_document.replace(/\\D/g, '').slice(0, 11);
+          setForm({ ...form, employer_id_type: type, employer_document: document });
+        }}>
           <option value="1">CNPJ</option>
           <option value="2">CPF</option>
         </select>
