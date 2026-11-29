@@ -232,12 +232,29 @@ export function workedMinutes(punches) {
 }
 
 export function coversDay(justification, dayKey) {
-  return dayKey >= dayKeyOf(justification.starts_at) && dayKey <= dayKeyOf(justification.ends_at);
+  const { start, end } = dayRange(dayKey);
+  const startsAt = Date.parse(justification?.starts_at);
+  const endsAt = Date.parse(justification?.ends_at);
+  return Number.isFinite(startsAt) && Number.isFinite(endsAt)
+    && endsAt > startsAt && startsAt < Date.parse(end) && endsAt > Date.parse(start);
+}
+
+function justificationsForDay(value, dayKey) {
+  const items = (Array.isArray(value) ? value : value ? [value] : [])
+    .filter((item) => coversDay(item, dayKey));
+  const { start, end } = dayRange(dayKey);
+  const startMs = Date.parse(start);
+  const endMs = Date.parse(end);
+  const fullDay = items.length > 0 && items.every((item) =>
+    Date.parse(item.starts_at) <= startMs && Date.parse(item.ends_at) >= endMs);
+  return { items, fullDay };
 }
 
 export function computeDay(schedule, dayKey, dayPunches, excuse, today) {
   const punches = activePunches(dayPunches);
-  if (!punches.length && !excuse && expectedMinutes(schedule, dayKey) === 0) return null;
+  const { items: excuses, fullDay } = justificationsForDay(excuse, dayKey);
+  const hasExcuse = excuses.length > 0;
+  if (!punches.length && !hasExcuse && expectedMinutes(schedule, dayKey) === 0) return null;
   const by = {};
   for (const punch of punches) by[punch.punch_type] = punch;
   const sequence = sequenceFor(schedule, dayKey);
@@ -245,14 +262,17 @@ export function computeDay(schedule, dayKey, dayPunches, excuse, today) {
   const worked = workedMinutes(punches);
   const start = shiftStart(schedule, dayKey);
   const late = by.entrada && start != null ? Math.max(0, minutesOf(by.entrada.recorded_at) - start) : 0;
-  const expected = excuse ? 0 : expectedMinutes(schedule, dayKey);
+  const expected = fullDay ? 0 : expectedMinutes(schedule, dayKey);
   let balance = null;
   let incomplete = false;
   let missing = false;
   let open = false;
-  if (!punches.length && !excuse && dayKey >= today) return null;
-  if (excuse && !punches.length) balance = 0;
-  else if (complete) balance = worked - expected;
+  if (!punches.length && !hasExcuse && dayKey >= today) return null;
+  if (fullDay && !punches.length) balance = 0;
+  else if (hasExcuse) {
+    // Partial or overlapping justifications need a human/legal classification.
+    // Do not calculate balance or infer an absence/bank-hours treatment.
+  } else if (complete) balance = worked - expected;
   else if (dayKey === today) open = true;
   else if (!punches.length) missing = true;
   else incomplete = true;
@@ -265,8 +285,16 @@ export function computeDay(schedule, dayKey, dayPunches, excuse, today) {
     incomplete,
     missing,
     open,
-    excused: Boolean(excuse),
-    excuseLabel: excuse ? (EXCUSE_LABELS[excuse.category] || excuse.category) : '',
+    excused: hasExcuse,
+    fullyExcused: fullDay,
+    justifications: excuses.map((item) => ({
+      category: item.category,
+      label: EXCUSE_LABELS[item.category] || item.category,
+      starts_at: item.starts_at,
+      ends_at: item.ends_at,
+      notes: item.notes || '',
+    })),
+    excuseLabel: excuses.map((item) => EXCUSE_LABELS[item.category] || item.category).join(', '),
     balance,
     by,
     sequence,
@@ -277,8 +305,8 @@ export function apurate(employee, punches, justifications, month, today) {
   const rows = [];
   for (const dayKey of monthDays(month)) {
     const mine = punches.filter((punch) => punch.employee_id === employee.id && !punch.voided_at && dayKeyOf(punch.recorded_at) === dayKey);
-    const excuse = justifications.find((item) => item.employee_id === employee.id && coversDay(item, dayKey));
-    const row = computeDay(employee.schedule_code, dayKey, mine, excuse, today);
+    const excuses = justifications.filter((item) => item.employee_id === employee.id && coversDay(item, dayKey));
+    const row = computeDay(employee.schedule_code, dayKey, mine, excuses, today);
     if (row) rows.push(row);
   }
   const totals = {
