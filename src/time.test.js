@@ -76,3 +76,12 @@ test('recognizes legacy 23:59 inclusive end as a full local day', () => {
   assert.equal(row.expected, 0);
   assert.equal(row.balance, 0);
 });
+
+
+test('does not widen legacy full-day treatment to arbitrary 23:59 timestamps', () => {
+  const almostFull = { ...fullDay, ends_at: '2026-11-02T23:59:30-03:00' };
+  const row = computeDay('A', day, [], almostFull, '2026-11-04');
+  assert.equal(row.fullyExcused, false);
+  assert.equal(row.expected, 480);
+  assert.equal(row.balance, null);
+});
