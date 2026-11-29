@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "start:rep-p": "node server/rep-p-server.js",
-    "check:rep-p": "node --check server/rep-p-server.js && node --check server/rep-p.js",
+    "check:rep-p": "node --check server/rep-p-server.js && node --check server/rep-p.js && node --check server/aej-export.js",
     "test:rep-p": "node --test server/rep-p-server.test.js",
     "test:auth": "node --test server/rep-p-auth.test.js",
     "test:afd": "node --test server/afd-v004.test.js",
@@ -16,7 +16,8 @@
     "test:aej": "node --test server/aej-v002.test.js",
     "test:aej-schedules": "node --test server/aej-schedules.test.js",
     "test:cnpj": "node --test server/cnpj.test.js",
-    "test:aej-build": "node --test server/aej-build.test.js"
+    "test:aej-build": "node --test server/aej-build.test.js",
+    "test:aej-export": "node --test server/aej-export.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
