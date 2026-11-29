@@ -135,7 +135,11 @@ export default function Admin({ onClose, onNotice }) {
           note,
         ]);
       });
-      rows.push([report.person.full_name, 'Total do mês', '', '', '', '', fmtHours(report.totals.expected), fmtHours(report.totals.worked), fmtHours(report.totals.balance), `${report.totals.lateDays} dia(s)`, report.totals.incomplete ? `${report.totals.incomplete} incompleto(s)` : '']);
+      const totalNotes = [
+        report.totals.incomplete ? `${report.totals.incomplete} incompleto(s)` : '',
+        report.totals.reviewRequired ? `${report.totals.reviewRequired} justificativa(s) para revisar` : '',
+      ].filter(Boolean).join('; ');
+      rows.push([report.person.full_name, 'Total do mês', '', '', '', '', fmtHours(report.totals.expected), fmtHours(report.totals.worked), fmtHours(report.totals.balance), `${report.totals.lateDays} dia(s)`, totalNotes]);
     });
     downloadCsv(`ponto-apuracao-${month}.csv`, rows);
   }
