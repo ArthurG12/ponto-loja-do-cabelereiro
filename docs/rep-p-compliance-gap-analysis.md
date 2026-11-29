@@ -201,7 +201,7 @@ Esta seção prevalece sobre os trechos históricos anteriores quando houver div
 - O serviço Java CAdES passou nos testes sintéticos e verificação CMS com OpenSSL, mas não recebeu LPA/PA/trust anchors provisionados de forma independente nem certificado ICP-Brasil real do desenvolvedor. Não há ensaio OCSP/LCR real, HSM/PKCS#11 operacional ou verificação de cadeia de produção.
 - A rota AFD continua em 503 e não entrega arquivo não assinado. O hash tipo 7 permanece candidato até revisão independente.
 - AEJ/PTRP e Espelho ainda não estão implementados funcionalmente integrados. O comprovante PAdES individual e a extração automática de comprovantes por 48 horas ainda não existem.
-- O formulário de identificação legal do empregador e o cadastro do CPF do responsável ainda precisam de integração administrativa segura; dados reais não foram inventados nem inseridos.
+- A aba administrativa **Empregador** foi implementada para cadastrar o CPF do responsável e os dados legais por RPCs protegidas; dados reais ainda dependem do titular e não foram inventados nem inseridos.
 - Sincronismo HLB com evidência de desvio máximo de 30 segundos, monitoramento externo de quedas abruptas, redundância e backup/restore testado permanecem pendentes.
 - Registro INPI, dados reais do desenvolvedor/empregador e documentos de responsabilidade dependem dos titulares e não podem ser fabricados pelo desenvolvimento.
 
@@ -217,3 +217,12 @@ Esta seção prevalece sobre os trechos históricos anteriores quando houver div
 - A role `authenticated` continua sem SELECT em `punches` e `time_marks`; a leitura autenticada de `justifications` existente foi mantida com RLS. `anon` não tem SELECT nessas três tabelas.
 - Foram acrescentados testes isolados para exigir autenticação administrativa e rejeitar parâmetros de relatório duplicados/desconhecidos. A validação integral do commit mais recente ainda depende da conclusão do GitHub Actions.
 - Não foi criada conta Auth real nem consultados dados pessoais reais; o ensaio ponta a ponta continua pendente.
+
+
+### Painel administrativo e leitura protegida — atualização final desta rodada
+
+- O login administrativo passou a validar a sessão pelo endpoint backend `/api/rep-p/admin/session`, que usa `auth.getUser(accessToken)` e consulta `profiles.role` com a chave privada; o navegador não consulta mais `profiles` diretamente.
+- A listagem de colaboradores, relatórios de marcações, justificativas e dados do estabelecimento passaram a usar endpoints backend com autenticação administrativa. As consultas paginam os resultados e limitam períodos a 32 dias.
+- A aba **Empregador** foi adicionada ao painel para informar o CPF do responsável e os campos de identificação do empregador/local de prestação. O banco continua validando os campos e registrando o evento AFD tipo 2 transacionalmente.
+- O backend exige `SUPABASE_ANON_KEY` para validar access tokens no Auth, além das credenciais privadas já documentadas. `SUPABASE_SERVICE_ROLE_KEY` permanece somente no servidor.
+- Os testes HTTP isolados e o build frontend passaram no run `46213204430` para o commit `3ee7055f3c1fb2620fcf13c30a1b511a9b71954e`; os jobs de migrations PostgreSQL também passaram. O job do assinador Java ainda estava em execução no último acompanhamento; a CI do commit documental posterior deverá concluir novamente.
