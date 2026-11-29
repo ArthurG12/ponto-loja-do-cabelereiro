@@ -250,3 +250,30 @@ test('admin report endpoints reject duplicated and unknown range parameters', as
   });
   assert.equal(readCalls, 0);
 });
+
+
+test('readiness requires the Auth public key used for token verification', async () => {
+  const names = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'REP_COLLECTOR_ID', 'REP_COLLECTOR_TYPE', 'REP_ESTABLISHMENT_ID', 'REP_ALLOWED_ORIGIN', 'REP_ALLOWED_ORIGINS'];
+  const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  Object.assign(process.env, {
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'x'.repeat(40),
+    REP_COLLECTOR_ID: 'tablet-test-01',
+    REP_COLLECTOR_TYPE: '02',
+    REP_ESTABLISHMENT_ID: '493a6e80-92ed-465d-93d3-78212d50d90f',
+    REP_ALLOWED_ORIGIN: 'https://app.example',
+  });
+  delete process.env.SUPABASE_ANON_KEY;
+  try {
+    await withTestServer({}, async (url) => {
+      const response = await fetch(`${url}/readyz`);
+      assert.equal(response.status, 503);
+      assert.equal((await response.json()).configured, false);
+    });
+  } finally {
+    for (const name of names) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
+  }
+});
