@@ -161,6 +161,76 @@ export async function listActiveRepEmployees() {
   return { ok: true, employees: data || [] };
 }
 
+export async function listAdminEmployees() {
+  if (!configured || !supabase) return { ok: false, error: 'Backend REP-P indisponível.', employees: [] };
+  const { data, error } = await supabase
+    .from('employees')
+    .select('id,full_name,schedule_code,active,photo_url,cpf')
+    .order('full_name');
+  if (error) {
+    console.error('Falha ao consultar equipe administrativa REP-P:', error.code || 'sem código');
+    return { ok: false, error: 'Não foi possível carregar a equipe administrativa.', employees: [] };
+  }
+  return { ok: true, employees: data || [] };
+}
+
+function validAdminRange(start, end) {
+  const from = Date.parse(start);
+  const to = Date.parse(end);
+  return Number.isFinite(from) && Number.isFinite(to) && from < to && (to - from) <= 32 * 86400000;
+}
+
+export async function listAdminPunchesBetween({ start, end }) {
+  if (!configured || !supabase) return { ok: false, error: 'Backend REP-P indisponível.', punches: [] };
+  if (!validAdminRange(start, end)) return { ok: false, error: 'Período de consulta inválido.', punches: [] };
+  const [legacy, rep] = await Promise.all([
+    supabase.from('punches')
+      .select('id,employee_id,punch_type,recorded_at,source,voided_at,void_reason')
+      .gte('recorded_at', start).lt('recorded_at', end).order('recorded_at'),
+    supabase.from('time_marks')
+      .select('id,employee_id,punch_type,recorded_at,source,nsr')
+      .eq('establishment_id', establishmentId)
+      .gte('recorded_at', start).lt('recorded_at', end).order('recorded_at'),
+  ]);
+  if (legacy.error || rep.error) {
+    console.error('Falha ao consultar marcações administrativas REP-P:', legacy.error?.code || rep.error?.code || 'sem código');
+    return { ok: false, error: 'Não foi possível carregar as marcações do período.', punches: [] };
+  }
+  const punches = [
+    ...(legacy.data || []),
+    ...(rep.data || []).map((mark) => ({ ...mark, voided_at: null, void_reason: null })),
+  ].sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at));
+  return { ok: true, punches };
+}
+
+export async function listAdminJustificationsBetween({ start, end }) {
+  if (!configured || !supabase) return { ok: false, error: 'Backend REP-P indisponível.', justifications: [] };
+  if (!validAdminRange(start, end)) return { ok: false, error: 'Período de consulta inválido.', justifications: [] };
+  const { data, error } = await supabase.from('justifications')
+    .select('id,employee_id,category,starts_at,ends_at,notes,voided_at,voided_by,void_reason')
+    .is('voided_at', null)
+    .lte('starts_at', end)
+    .gte('ends_at', start)
+    .order('starts_at');
+  if (error) {
+    console.error('Falha ao consultar justificativas administrativas REP-P:', error.code || 'sem código');
+    return { ok: false, error: 'Não foi possível carregar os abonos do período.', justifications: [] };
+  }
+  return { ok: true, justifications: data || [] };
+}
+
+export async function getAdminEstablishment() {
+  if (!configured || !supabase) return { ok: false, error: 'Backend REP-P indisponível.' };
+  const { data, error } = await supabase.from('establishments')
+    .select('id,name,timezone,active,employer_id_type,employer_document,cno_caepf,legal_name,service_location')
+    .eq('id', establishmentId).maybeSingle();
+  if (error || !data) {
+    console.error('Falha ao consultar estabelecimento REP-P:', error?.code || 'sem registro');
+    return { ok: false, error: 'Não foi possível carregar os dados do estabelecimento.' };
+  }
+  return { ok: true, establishment: data };
+}
+
 export async function recordRepServiceEvent(eventCode) {
   if (!configured || !supabase) {
     return { ok: false, error: 'Registro de disponibilidade REP-P indisponível: configure o backend e REP_ESTABLISHMENT_ID.' };
