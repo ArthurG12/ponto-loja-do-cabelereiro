@@ -53,3 +53,37 @@ test('rejects invalid periods and periods longer than 31 days', () => {
   invalid.startDate = '2026-02-30';
   assert.throws(() => buildEspelhoPreview(invalid), /Período do Espelho inválido/);
 });
+
+
+test('does not treat a partial-day justification as a full-day abono', () => {
+  const data = input();
+  data.justifications = [{
+    employee_id: 'employee-1',
+    category: 'atestado',
+    starts_at: '2026-11-03T09:00:00-03:00',
+    ends_at: '2026-11-03T12:00:00-03:00',
+    notes: 'Período parcial',
+  }];
+  const report = buildEspelhoPreview(data);
+  const day = report.employees[0].days[1];
+  assert.equal(day.status, 'justificativa_parcial');
+  assert.equal(day.expected_minutes, 480);
+  assert.equal(day.balance_minutes, null);
+  assert.equal(day.justifications.length, 1);
+  assert.equal(day.justifications[0].covers_whole_day, false);
+});
+
+test('does not calculate a normal balance when marks coexist with a justification', () => {
+  const data = input();
+  data.marks.push(
+    { employee_id: 'employee-1', punch_type: 'entrada', recorded_at: '2026-11-03T11:00:00Z', source: 'tablet' },
+    { employee_id: 'employee-1', punch_type: 'saida_intervalo', recorded_at: '2026-11-03T15:00:00Z', source: 'tablet' },
+    { employee_id: 'employee-1', punch_type: 'retorno_intervalo', recorded_at: '2026-11-03T16:00:00Z', source: 'tablet' },
+    { employee_id: 'employee-1', punch_type: 'saida', recorded_at: '2026-11-03T20:00:00Z', source: 'tablet' },
+  );
+  const report = buildEspelhoPreview(data);
+  const day = report.employees[0].days[1];
+  assert.equal(day.status, 'marcacoes_com_justificativa');
+  assert.equal(day.balance_minutes, null);
+  assert.equal(day.expected_minutes, 480);
+});
