@@ -62,6 +62,7 @@ export function buildAejV002(input) {
   add('01', [employerType, employerDocument, caepf, cno, legalName, initial, final, generated, '002']);
 
   const reps = input.reps || [];
+  assert(reps.length > 0, 'Informe ao menos um REP utilizado no AEJ.');
   const repIds = new Set();
   for (const rep of reps) {
     const id = numericId(rep.id, 'Identificador REP');
@@ -178,12 +179,30 @@ export function validateAejV002(input) {
   if (lines.at(-1) === '') lines.pop();
   if (lines.some((line) => !line.length)) errors.push('AEJ contém linha em branco.');
   if (lines.length < 4 || lines[0]?.split('|')[0] !== '01' || lines.at(-2)?.split('|')[0] !== '99') errors.push('Estrutura de cabeçalho/trailer AEJ inválida.');
-  if (lines.at(-1)?.length !== 100 || !lines.at(-1)?.startsWith(SIGNATURE_MARKER)) errors.push('Marcador de assinatura AEJ inválido.');
+  if (lines.at(-1) !== SIGNATURE_MARKER.padEnd(100, ' ')) errors.push('Marcador de assinatura AEJ inválido.');
+  const actualCounts = Object.fromEntries(TYPES.map((type) => [type, 0]));
+  const expectedFields = { '01': 10, '02': 4, '03': 4, '05': 9, '06': 3, '07': 6, '08': 7, '99': 9 };
   for (const line of lines.slice(0, -1)) {
-    if (line.includes('\uFFFD')) errors.push('AEJ contém caractere inválido.');
-    const type = line.split('|')[0];
-    if (!TYPES.includes(type)) errors.push(`Tipo de registro AEJ inválido: ${type}.`);
+    if (line.includes('\\uFFFD')) errors.push('AEJ contém caractere inválido.');
+    const fields = line.split('|');
+    const type = fields[0];
+    if (!TYPES.includes(type)) {
+      errors.push(`Tipo de registro AEJ inválido: ${type}.`);
+      continue;
+    }
+    actualCounts[type] += 1;
+    if (expectedFields[type] && fields.length !== expectedFields[type]) errors.push(`Quantidade de campos inválida no registro ${type}.`);
+    if (type === '04' && (fields.length < 5 || fields.length % 2 !== 1)) errors.push('Pares de horário contratual inválidos no registro 04.');
   }
+  const trailer = lines.at(-2)?.split('|') || [];
+  if (trailer.length === 9 && trailer[0] === '99') {
+    for (let index = 0; index < 8; index += 1) {
+      if (!/^\\d{1,9}$/.test(trailer[index + 1]) || Number(trailer[index + 1]) !== actualCounts[TYPES[index]]) {
+        errors.push(`Contagem do registro ${TYPES[index]} diverge do trailer AEJ.`);
+      }
+    }
+  }
+  if (actualCounts['01'] !== 1 || actualCounts['08'] !== 1 || actualCounts['99'] !== 1) errors.push('AEJ deve conter exatamente um cabeçalho, uma identificação PTRP e um trailer.');
   if (errors.length) throw new Error(errors.join(' '));
   return { ok: true, recordCount: lines.length - 2 };
 }
