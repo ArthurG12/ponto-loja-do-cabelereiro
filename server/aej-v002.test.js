@@ -4,7 +4,7 @@ import { buildAejV002, validateAejV002 } from './aej-v002.js';
 
 const sample = () => ({
   header: {
-    employer_id_type: '1', employer_document: '12345678000199',
+    employer_id_type: '1', employer_document: '12ABC34501DE35',
     caepf: '', cno: '', legal_name: 'Loja Teste',
     start_date: '2026-11-01', end_date: '2026-11-30',
     generated_at: '2026-11-30T10:15:00-0300',
@@ -25,7 +25,7 @@ test('serializes AEJ 002 as ISO-8859-1 with pipe fields, CRLF and marker', () =>
   const buffer = buildAejV002(sample());
   assert.equal(validateAejV002(buffer).ok, true);
   const lines = buffer.toString('latin1').split('\r\n');
-  assert.equal(lines[0], '01|1|12345678000199|||Loja Teste|2026-11-01|2026-11-30|2026-11-30T10:15:00-0300|002');
+  assert.equal(lines[0], '01|1|12ABC34501DE35|||Loja Teste|2026-11-01|2026-11-30|2026-11-30T10:15:00-0300|002');
   assert.equal(lines.at(-3), '99|1|1|1|1|2|1|1|1');
   assert.ok(lines.includes('06|1|MATRICULA123'));
   assert.equal(lines.at(-2).length, 100);
