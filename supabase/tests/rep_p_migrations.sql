@@ -557,5 +557,20 @@ begin
   if not has_function_privilege('service_role', 'public.list_employee_punches(uuid,text,date)', 'EXECUTE') then
     raise exception 'Backend perdeu acesso à consulta do histórico legado.';
   end if;
+
+  if not has_table_privilege('service_role', 'public.punches', 'SELECT')
+     or not has_table_privilege('service_role', 'public.time_marks', 'SELECT')
+     or not has_table_privilege('service_role', 'public.justifications', 'SELECT')
+     or has_table_privilege('service_role', 'public.punches', 'INSERT')
+     or has_table_privilege('service_role', 'public.punches', 'UPDATE')
+     or has_table_privilege('service_role', 'public.punches', 'DELETE')
+     or has_table_privilege('service_role', 'public.time_marks', 'INSERT')
+     or has_table_privilege('service_role', 'public.time_marks', 'UPDATE')
+     or has_table_privilege('service_role', 'public.time_marks', 'DELETE')
+     or has_table_privilege('service_role', 'public.justifications', 'INSERT')
+     or has_table_privilege('service_role', 'public.justifications', 'UPDATE')
+     or has_table_privilege('service_role', 'public.justifications', 'DELETE') then
+    raise exception 'Grants read-only do backend administrativo estão incorretos.';
+  end if;
 end;
-$$;
+$;
