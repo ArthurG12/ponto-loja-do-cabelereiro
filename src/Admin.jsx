@@ -118,7 +118,9 @@ export default function Admin({ onClose, onNotice }) {
     const rows = [['Colaboradora', 'Data', 'Entrada', 'Saída almoço', 'Retorno', 'Saída', 'Previsto', 'Trabalhado', 'Saldo', 'Atraso', 'Observação']];
     reports.forEach((report) => {
       report.rows.forEach((row) => {
-        const note = row.excuseLabel || (row.missing ? 'Sem registro' : row.incomplete ? 'Incompleto' : row.open ? 'Em aberto' : '');
+        const note = row.excused && row.balance == null
+          ? `${row.excuseLabel} — revisar classificação`
+          : row.excuseLabel || (row.missing ? 'Sem registro' : row.incomplete ? 'Incompleto' : row.open ? 'Em aberto' : '');
         rows.push([
           report.person.full_name,
           fmtDayKey(row.dayKey),
@@ -395,7 +397,7 @@ function AdjustPanel({ staff, justifications, onSaved }) {
   return <div className="adjust-grid">
     <section className="report-panel">
       <h3>Abonar dia</h3>
-      <p className="muted">Atestado ou folga tira a jornada prevista do saldo. Se a pessoa mesmo assim trabalhar, as horas feitas continuam aparecendo.</p>
+      <p className="muted">Registre o período documental. Somente um abono que cubra o dia inteiro, sem marcações naquele dia, zera a jornada prevista. Se houver justificativa parcial, sobreposta ou marcações, o painel exige revisão e não calcula saldo automaticamente.</p>
       <form className="form-card" onSubmit={(event) => { event.preventDefault(); run(() => api.saveJustification(excuse)); }}>
         <label>Colaboradora<select value={excuse.employee_id} onChange={(event) => setExcuse({ ...excuse, employee_id: event.target.value })} required><option value="">Selecione</option>{staff.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
         <label>Motivo<select value={excuse.category} onChange={(event) => setExcuse({ ...excuse, category: event.target.value })}>{Object.entries(EXCUSE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
