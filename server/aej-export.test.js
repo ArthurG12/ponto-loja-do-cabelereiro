@@ -118,6 +118,7 @@ test('sorts same-instant marks using exact bigint NSR ordering', () => {
   const data = snapshot();
   data.marks[0].nsr = '9007199254740993';
   data.marks[1].nsr = '9007199254740994';
+  data.marks[1].recorded_at = data.marks[0].recorded_at;
   const output = buildAejFromSnapshot(data, env).toString('latin1');
   assert.match(output, /05\\|1\\|2026-11-02T08:00:00-0300\\|1\\|E\\|001\\|O/);
 });
