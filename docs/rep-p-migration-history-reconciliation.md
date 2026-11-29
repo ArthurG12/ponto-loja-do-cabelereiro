@@ -105,7 +105,7 @@ Foi criada `supabase/migrations/20261129013000_backend_readonly_select_grants.sq
 
 O teste `supabase/tests/rep_p_migrations.sql` agora exige as três concessões de leitura e verifica a ausência de DML direto. O workflow foi corrigido para incluir também a migration 028, que anteriormente não constava no loop de migrations do CI, e a nova migration 029.
 
-**Importante:** a migration 029 ainda não foi aplicada no Supabase. O projeto continua identificado pelo CLI como `production`; a aplicação permanece bloqueada até confirmar se esse projeto é o staging autorizado ou produção efetiva. Nenhuma escrita foi realizada durante esta auditoria.
+**Aplicação no staging — 29/11/2026:** após confirmação do usuário de que o projeto conectado é o staging, a migration foi aplicada com sucesso via ferramenta de migrations do Supabase. O registro remoto atribuiu a versão `20261129014436` e o nome `backend_readonly_select_grants`. O arquivo local foi renomeado para `20261129014436_backend_readonly_select_grants.sql` para manter o histórico alinhado. Verificação posterior de `has_table_privilege` confirmou SELECT para `service_role` nas três tabelas e ausência de INSERT/UPDATE/DELETE para esse papel. `anon` e `authenticated` continuam sem SELECT, INSERT, UPDATE e DELETE nessas três tabelas. A migration consta no histórico remoto.
 
 ### Estado de dados observado (somente contagens)
 
