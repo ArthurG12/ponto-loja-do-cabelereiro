@@ -30,7 +30,9 @@ const snapshot = () => ({
   }],
   marks: [
     { id: 'm1', employee_id: 'employee-uuid', punch_type: 'entrada', recorded_at: '2026-11-02T11:00:15Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 1 },
-    { id: 'm2', employee_id: 'employee-uuid', punch_type: 'saida', recorded_at: '2026-11-02T15:00:45Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 2 },
+    { id: 'm2', employee_id: 'employee-uuid', punch_type: 'saida_intervalo', recorded_at: '2026-11-02T15:00:45Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 2 },
+    { id: 'm3', employee_id: 'employee-uuid', punch_type: 'retorno_intervalo', recorded_at: '2026-11-02T16:00:15Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 3 },
+    { id: 'm4', employee_id: 'employee-uuid', punch_type: 'saida', recorded_at: '2026-11-02T20:00:45Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 4 },
   ],
   startDate: '2026-11-02',
   endDate: '2026-11-02',
@@ -43,6 +45,8 @@ test('builds an AEJ snapshot with stable link, eSocial and contractual schedule'
   assert.match(output, /04\\|A-SEG-SEX\\|480/);
   assert.match(output, /05\\|1\\|2026-11-02T08:00:00-0300\\|1\\|E\\|001\\|O\\|A-SEG-SEX/);
   assert.match(output, /05\\|1\\|2026-11-02T12:00:00-0300\\|1\\|S\\|001\\|O/);
+  assert.match(output, /05\\|1\\|2026-11-02T13:00:00-0300\\|1\\|E\\|002\\|O/);
+  assert.match(output, /05\\|1\\|2026-11-02T17:00:00-0300\\|1\\|S\\|002\\|O/);
   assert.match(output, /06\\|1\\|MAT123/);
   assert.match(output, /08\\|Ponto Fácil\\|0.1.0/);
 });
