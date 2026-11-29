@@ -164,7 +164,7 @@ test('accepts Receita Federal alphanumeric CNPJ in AFD header and type 2 event',
     },
   }];
   const output = buildAfdV004({ header: { ...header, employer_document: cnpj }, records });
-  const lines = output.toString('latin1').split('\\r\\n');
+  const lines = output.toString('latin1').split('\r\n');
   assert.ok(lines[0].includes('11' + cnpj));
   assert.ok(lines[1].includes('1' + cnpj));
 });
