@@ -1,0 +1,133 @@
+import { buildAejV002WithSchedules } from './aej-build.js';
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function localParts(date, timezone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date);
+  return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+}
+
+function formatAejDh(value, timezone) {
+  const date = new Date(value);
+  assert(Number.isFinite(date.getTime()), 'Data/hora inválida na exportação AEJ.');
+  const p = localParts(date, timezone);
+  const localMinute = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00`;
+  const represented = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));
+  const minuteFloor = Math.floor(date.getTime() / 60000) * 60000;
+  const offsetMinutes = Math.round((represented - minuteFloor) / 60000);
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const absolute = Math.abs(offsetMinutes);
+  const offset = `${sign}${String(Math.floor(absolute / 60)).padStart(2, '0')}${String(absolute % 60).padStart(2, '0')}`;
+  return localMinute + offset;
+}
+
+function requireEnv(env, key) {
+  const value = String(env[key] || '').trim();
+  assert(value, `Configuração AEJ ausente no servidor: ${key}.`);
+  return value;
+}
+
+/**
+ * Builds the AEJ bytes from a backend-authoritative snapshot.
+ * It refuses legacy marks and unresolved justifications rather than inventing
+ * the source, treatment reason, or absence/bank-of-hours classification.
+ */
+export function buildAejFromSnapshot(snapshot, env = process.env) {
+  assert(snapshot && typeof snapshot === 'object', 'Dados de origem AEJ ausentes.');
+  const { establishment, employees, history, marks, legacyPunches = [], justifications = [], startDate, endDate, generatedAt = new Date() } = snapshot;
+  assert(establishment?.active === true, 'Estabelecimento AEJ inexistente ou inativo.');
+  assert(Array.isArray(employees) && employees.length > 0, 'Não há vínculos de empregados para o período AEJ.');
+  assert(Array.isArray(marks) && marks.length > 0, 'Não há marcações REP-P no período AEJ.');
+  assert(legacyPunches.length === 0, 'Existem marcações legadas no período; sua origem/tratamento precisa ser reconciliado antes do AEJ.');
+  assert(justifications.length === 0, 'Existem justificativas no período; classifique ausências e banco de horas antes de gerar o AEJ.');
+  const timezone = establishment.timezone || 'America/Sao_Paulo';
+  assert(timezone === 'America/Sao_Paulo', 'Fuso horário ainda não suportado pela conversão AEJ de jornadas.');
+  new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+  const employeeById = new Map(employees.map((employee) => [String(employee.id), employee]));
+  const links = employees.map((employee) => ({
+    id: String(employee.aej_link_id),
+    cpf: employee.cpf,
+    name: employee.full_name,
+  }));
+  const employeesForSchedules = employees.map((employee) => ({
+    id: String(employee.id),
+    link_id: String(employee.aej_link_id),
+  }));
+
+  const grouped = new Map();
+  for (const mark of marks) {
+    const employeeId = String(mark.employee_id);
+    assert(employeeById.has(employeeId), 'Marcação AEJ referencia empregado não carregado.');
+    assert(mark.source === 'tablet', 'Origem da marcação REP-P não reconhecida para AEJ.');
+    assert(mark.collector_type === env.REP_COLLECTOR_TYPE, 'Tipo do coletor da marcação diverge da configuração REP-P.');
+    const day = localParts(new Date(mark.recorded_at), timezone);
+    const dayKey = `${day.year}-${day.month}-${day.day}`;
+    const key = `${employeeId}:${dayKey}`;
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(mark);
+  }
+
+  const preparedMarks = [];
+  for (const [key, dailyMarks] of grouped) {
+    dailyMarks.sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at) || Number(a.nsr) - Number(b.nsr));
+    assert(dailyMarks.length % 2 === 0, `Jornada com número ímpar de marcações em ${key}; exportação AEJ bloqueada.`);
+    let expected = ['entrada', 'saida'];
+    if (dailyMarks.length >= 4) expected = ['entrada', 'saida_intervalo', 'retorno_intervalo', 'saida'];
+    assert(dailyMarks.length === 2 || dailyMarks.length === 4, `Quantidade de marcações diária não suportada em ${key}; exportação AEJ bloqueada.`);
+    for (let index = 0; index < dailyMarks.length; index += 1) {
+      const mark = dailyMarks[index];
+      const semantic = expected[index % expected.length];
+      assert(mark.punch_type === semantic, `Sequência de marcações incompatível com o histórico em ${key}.`);
+      const pair = Math.floor(index / 2) + 1;
+      preparedMarks.push({
+        employee_id: String(mark.employee_id),
+        link_id: String(employeeById.get(String(mark.employee_id)).aej_link_id),
+        at: formatAejDh(mark.recorded_at, timezone),
+        rep_id: requireEnv(env, 'REP_AEJ_REP_ID'),
+        type: index % 2 === 0 ? 'E' : 'S',
+        sequence: pair,
+        source: 'O',
+      });
+    }
+  }
+
+  const repRegistration = requireEnv(env, 'REP_AEJ_INPI_REGISTRATION').replace(/\D/g, '');
+  assert(/^\d{17}$/.test(repRegistration), 'Registro INPI do REP-P deve conter 17 dígitos no AEJ.');
+  const developerType = requireEnv(env, 'REP_AEJ_DEVELOPER_ID_TYPE');
+  const developerDocument = requireEnv(env, 'REP_AEJ_DEVELOPER_DOCUMENT').replace(/\D/g, '');
+  const header = {
+    employer_id_type: establishment.employer_id_type,
+    employer_document: establishment.employer_document,
+    caepf: env.REP_AEJ_CAEPF || '',
+    cno: env.REP_AEJ_CNO || '',
+    legal_name: establishment.legal_name,
+    start_date: startDate,
+    end_date: endDate,
+    generated_at: formatAejDh(generatedAt, timezone),
+  };
+  const schedulesContext = { employees: employeesForSchedules, history, startDate, endDate };
+  return buildAejV002WithSchedules({
+    header,
+    reps: [{ id: requireEnv(env, 'REP_AEJ_REP_ID'), type: '3', registration: repRegistration }],
+    links,
+    marks: preparedMarks,
+    esocial_registrations: employees.filter((employee) => employee.esocial_registration).map((employee) => ({
+      link_id: String(employee.aej_link_id), registration: employee.esocial_registration,
+    })),
+    absences: [],
+    ptrp: {
+      name: requireEnv(env, 'REP_AEJ_PTRP_NAME'),
+      version: requireEnv(env, 'REP_AEJ_PTRP_VERSION'),
+      developer_id_type: developerType,
+      developer_document: developerDocument,
+      developer_name: requireEnv(env, 'REP_AEJ_DEVELOPER_NAME'),
+      developer_email: requireEnv(env, 'REP_AEJ_DEVELOPER_EMAIL'),
+    },
+    schedule_context: schedulesContext,
+  });
+}
