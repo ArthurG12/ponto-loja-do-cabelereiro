@@ -92,7 +92,7 @@ const handlers = {
   '/api/rep-p/today': listRepPunchesToday,
 };
 
-export function createRepServer({ readiness = ready, authenticateAdmin = authenticateRepAdmin, prepareAfd = prepareRepAfdExport } = {}) {
+export function createRepServer({ readiness = ready, authenticateAdmin = authenticateRepAdmin, prepareAfd = prepareRepAfdExport, adminEmployees = listAdminEmployees, adminPunches = listAdminPunchesBetween, adminJustifications = listAdminJustificationsBetween, adminEstablishment = getAdminEstablishment } = {}) {
   const server = createServer(async (req, res) => {
     let pathname;
     let requestUrl;
@@ -174,7 +174,7 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
             send(res, 400, { ok: false, error: 'Parâmetros não são permitidos.' }, corsHeaders);
             return;
           }
-          send(res, 200, await listAdminEmployees(), corsHeaders);
+          send(res, 200, await adminEmployees(), corsHeaders);
           return;
         }
         if (pathname === '/api/rep-p/admin/establishment') {
@@ -182,7 +182,7 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
             send(res, 400, { ok: false, error: 'Parâmetros não são permitidos.' }, corsHeaders);
             return;
           }
-          send(res, 200, await getAdminEstablishment(), corsHeaders);
+          send(res, 200, await adminEstablishment(), corsHeaders);
           return;
         }
         const queryKeys = [...requestUrl.searchParams.keys()];
@@ -195,8 +195,8 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
         }
         const range = { start: startValues[0], end: endValues[0] };
         const result = pathname === '/api/rep-p/admin/punches'
-          ? await listAdminPunchesBetween(range)
-          : await listAdminJustificationsBetween(range);
+          ? await adminPunches(range)
+          : await adminJustifications(range);
         send(res, result.ok ? 200 : 400, result, corsHeaders);
       } catch (error) {
         console.error('Falha na consulta administrativa REP-P:', error?.code || 'sem código');
