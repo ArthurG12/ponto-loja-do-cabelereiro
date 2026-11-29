@@ -249,3 +249,16 @@ Fonte oficial: [Leiaute AEJ 002 do MTE, atualizado em 31/07/2026](https://www.go
 ### Comprovantes PAdES
 
 Nenhum comprovante assinado foi implementado nesta rodada. O CAdES destacado de AFD/AEJ e a assinatura PAdES de comprovantes têm envelopes e fluxos de verificação diferentes. Não reutilizar a resposta CAdES como assinatura PAdES. A implementação depende de perfil PAdES compatível com ICP-Brasil, certificado real provisionado e validação independente.
+
+
+### CNPJ alfanumérico — compatibilidade normativa (29/11/2026)
+
+A Receita Federal passou a emitir CNPJs alfanuméricos em julho de 2026. O cadastro do empregador e os serializadores AFD 004/AEJ 002 foram atualizados para aceitar as 12 primeiras posições alfanuméricas e os dois dígitos verificadores numéricos, preservando os CNPJs numéricos existentes. A validação módulo 11 segue o manual oficial da Receita Federal (valores ASCII menos 48 e pesos cíclicos de 2 a 9). O painel normaliza CNPJ para maiúsculas e preserva letras; a RPC do banco valida o DV e registra a identificação normalizada no evento AFD tipo 2.
+
+- Migration 031: `20261129023000_alphanumeric_cnpj_support.sql`.
+- Testes JS: vetor oficial `12ABC34501DE35`, CNPJ numérico legado e dígitos inválidos.
+- Teste PostgreSQL: helper valida os formatos numérico/alfanumérico e rejeita DV incorreto.
+- Testes AFD/AEJ: cobertura de CNPJ alfanumérico no cabeçalho e evento de empregador.
+- Referências: [Receita Federal — CNPJ Alfanumérico](https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/cnpj-alfanumerico), [Manual oficial do cálculo do DV](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/documentos-tecnicos/cnpj/manual-dv-cnpj.pdf/%40%40download/file), [Ministério da Fazenda — primeiro CNPJ alfanumérico](https://www.gov.br/fazenda/pt-br/assuntos/noticias/2026/julho/receita-federal-gera-o-primeiro-cnpj-em-formato-alfanumerico).
+
+A migration 031 ainda precisa ser aplicada e verificada no staging após a aprovação da CI; não aplicar em produção.
