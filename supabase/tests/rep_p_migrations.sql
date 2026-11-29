@@ -573,4 +573,4 @@ begin
     raise exception 'Grants read-only do backend administrativo estão incorretos.';
   end if;
 end;
-$;
+$$;
