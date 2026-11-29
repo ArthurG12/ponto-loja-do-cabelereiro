@@ -16,7 +16,7 @@ const sample = () => ({
     { link_id: '1', at: '2026-11-03T08:00:00-0300', rep_id: '1', type: 'E', sequence: 1, source: 'O', schedule_code: 'A' },
     { link_id: '1', at: '2026-11-03T12:00:00-0300', rep_id: '1', type: 'S', sequence: 1, source: 'O' },
   ],
-  esocial_registrations: [],
+  esocial_registrations: [{ link_id: '1', registration: 'MATRICULA123' }],
   absences: [{ link_id: '1', kind: '3', date: '2026-11-03', minutes: '30', movement: '1' }],
   ptrp: { name: 'Ponto Fácil', version: '0.1.0', developer_id_type: '2', developer_document: '12345678909', developer_name: 'Desenvolvedor Teste', developer_email: 'dev@example.com' },
 });
@@ -26,7 +26,8 @@ test('serializes AEJ 002 as ISO-8859-1 with pipe fields, CRLF and marker', () =>
   assert.equal(validateAejV002(buffer).ok, true);
   const lines = buffer.toString('latin1').split('\r\n');
   assert.equal(lines[0], '01|1|12345678000199|||Loja Teste|2026-11-01|2026-11-30|2026-11-30T10:15:00-0300|002');
-  assert.equal(lines.at(-3), '99|1|1|1|1|2|0|1|1');
+  assert.equal(lines.at(-3), '99|1|1|1|1|2|1|1|1');
+  assert.ok(lines.includes('06|1|MATRICULA123'));
   assert.equal(lines.at(-2).length, 100);
   assert.ok(buffer.includes(Buffer.from('\r\n', 'ascii')));
 });
