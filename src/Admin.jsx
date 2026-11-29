@@ -95,9 +95,10 @@ export default function Admin({ onClose, onNotice }) {
     sum.lateDays += report.totals.lateDays;
     sum.incomplete += report.totals.incomplete;
     sum.missing += report.totals.missing;
+    sum.reviewRequired += report.totals.reviewRequired || 0;
     sum.balance += report.totals.balance;
     return sum;
-  }, { overtime: 0, lateDays: 0, incomplete: 0, missing: 0, balance: 0 });
+  }, { overtime: 0, lateDays: 0, incomplete: 0, missing: 0, reviewRequired: 0, balance: 0 });
 
   function exportPunches() {
     const rows = [['Colaboradora', 'Data', 'Horário', 'Marcação', 'Origem', 'NSR']];
@@ -321,6 +322,7 @@ function MonthPanel({ month, setMonth, staff, filterPerson, setFilterPerson, rep
       <div className="stat"><span>Dias com atraso</span><strong>{totals.lateDays}</strong></div>
     </div>
     {totals.incomplete > 0 && <p className="warn">{totals.incomplete} dia(s) com marcação incompleta. O saldo desses dias fica de fora até o ajuste.</p>}
+    {(totals.reviewRequired || 0) > 0 && <p className="warn">{totals.reviewRequired} dia(s) com justificativas que exigem conferência. O sistema não presume abono integral nem calcula saldo automaticamente.</p>}
     <div className="filters">
       <label>Competência<input type="month" value={month} onChange={(event) => event.target.value && setMonth(event.target.value)} /></label>
       <label>Colaboradora<select value={filterPerson} onChange={(event) => setFilterPerson(event.target.value)}><option value="all">Todas</option>{staff.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}</select></label>
@@ -331,12 +333,12 @@ function MonthPanel({ month, setMonth, staff, filterPerson, setFilterPerson, rep
     <div className="stack report-list">{reports.map((report) => <article key={report.person.id}>
       <button className="person-row report-summary" onClick={() => setOpenId(openId === report.person.id ? null : report.person.id)}>
         <div><strong>{report.person.full_name}</strong><span>Previsto {fmtHours(report.totals.expected)} · Trabalhado {fmtHours(report.totals.worked)}</span></div>
-        <div className="summary-pills"><span>Saldo {fmtHours(report.totals.balance)}</span><span>Extra {fmtHours(report.totals.overtime)}</span>{report.totals.lateDays > 0 && <span>{report.totals.lateDays} atraso(s)</span>}{report.totals.incomplete > 0 && <span>{report.totals.incomplete} incompleto(s)</span>}</div>
+        <div className="summary-pills"><span>Saldo {fmtHours(report.totals.balance)}</span><span>Extra {fmtHours(report.totals.overtime)}</span>{report.totals.lateDays > 0 && <span>{report.totals.lateDays} atraso(s)</span>}{report.totals.incomplete > 0 && <span>{report.totals.incomplete} incompleto(s)</span>}{(report.totals.reviewRequired || 0) > 0 && <span>{report.totals.reviewRequired} justificativa(s) para revisar</span>}</div>
       </button>
       {openId === report.person.id && <div className="day-list">{report.rows.map((row) => <div className="day-row" key={row.dayKey}>
         <div><strong>{fmtDayKey(row.dayKey)}</strong><small>{weekdayName(row.dayKey)}</small></div>
         <div className="day-punches">{row.sequence.map((type) => <span key={type}>{SHORT[type]} {punchTime(row, type)}</span>)}</div>
-        <div className="day-balance"><span>Previsto {fmtHours(row.expected)}</span><span>Feito {fmtHours(row.worked)}</span><strong>{row.balance == null ? (row.missing ? 'Sem registro' : row.open ? 'Em aberto' : 'Incompleto') : fmtHours(row.balance)}</strong>{row.late > 0 && <small>Atraso {row.late} min</small>}{row.excuseLabel && <small>{row.excuseLabel}</small>}</div>
+        <div className="day-balance"><span>Previsto {fmtHours(row.expected)}</span><span>Feito {fmtHours(row.worked)}</span><strong>{row.balance == null ? (row.missing ? 'Sem registro' : row.open ? 'Em aberto' : row.excused ? 'Revisar justificativa' : 'Incompleto') : fmtHours(row.balance)}</strong>{row.late > 0 && <small>Atraso {row.late} min</small>}{row.excuseLabel && <small>{row.excuseLabel}</small>}</div>
       </div>)}{!report.rows.length && <p className="muted">Nenhum dia com jornada ou marcação neste mês.</p>}</div>}
     </article>)}</div>
     <p className="small-print">A apuração usa as jornadas A e B da loja. Domingo não tem horário previsto; se alguém registrar ponto, o tempo entra como saldo. Isto é controle interno, não um registrador de ponto homologado.</p>
