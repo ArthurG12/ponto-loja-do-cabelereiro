@@ -12,7 +12,7 @@ Comando executado pelo operador:
 npx --yes supabase@latest migration list --linked
 ```
 
-O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A tabela exibiu **29 versões remotas e nenhuma versão local correspondente**. A consulta somente leitura ao catálogo `supabase_migrations.schema_migrations` confirmou exatamente **29 registros remotos**. A branch contém **28 arquivos locais** em `supabase/migrations/`.
+O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A fotografia inicial exibiu 29 versões remotas. Após a aplicação da migration 029 em 29/11/2026, o histórico remoto passou a conter **30 registros** (bootstrap + 29 migrations REP-P). A branch contém **29 arquivos locais** em `supabase/migrations/`.
 
 ## Histórico remoto confirmado
 
@@ -47,10 +47,11 @@ O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A tabela ex
 | 20261129011944 | legacy_punch_adjustment_audit |
 | 20261129011946 | rls_initplan_and_fk_indexes |
 | 20261129012008 | justifications_voided_by_index |
+| 20261129014436 | backend_readonly_select_grants |
 
 ## Correspondência nominal candidata
 
-Os 28 nomes remotos REP-P correspondem nominalmente aos sufixos dos 28 arquivos locais `202611260001`–`202611260007`, `202611270008`–`202611270017` e `202611280018`–`202611280028`. Isso sugere correspondência nominal de 28 para 28, mas **não prova que o conteúdo de cada arquivo seja idêntico ao SQL aplicado no remoto**.
+Os 29 nomes remotos REP-P correspondem nominalmente aos sufixos dos 29 arquivos locais `202611260001`–`202611260007`, `202611270008`–`202611270017`, `202611280018`–`202611280028` e `20261129014436`. Isso sugere correspondência nominal de 28 para 28, mas **não prova que o conteúdo de cada arquivo seja idêntico ao SQL aplicado no remoto**.
 
 ## Evidência adicional: schema base no Git
 
@@ -61,7 +62,7 @@ Entretanto, `supabase/schema.sql` **não é** uma migration chamada `bootstrap_p
 ## Verificações executadas
 
 - Consulta read-only ao catálogo remoto: 29 registros, PostgreSQL 17.12, database `postgres`, role da sessão `postgres`.
-- Árvore Git da branch: exatamente 28 arquivos em `supabase/migrations/`; nenhum arquivo local de bootstrap.
+- Árvore Git da branch: exatamente 29 arquivos em `supabase/migrations/`; nenhum arquivo local de bootstrap.
 - Árvore Git de `main`: contém `supabase/schema.sql`, sem pasta local de migrations.
 - CI do commit `bd548e87a9e32f24186e1a9057469721ffed5a54`: concluída com sucesso nos jobs `postgres-migrations`, `build-and-syntax` e `signer-java`.
 - O CI valida os arquivos e testes do repositório; não prova equivalência do SQL remoto executado.
@@ -80,10 +81,10 @@ Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQ
 
 ## Segurança e estado do trabalho
 
-- O CLI identificou o projeto conectado como **production**; tratar todas as operações como potencialmente produtivas, apesar de o projeto ter sido usado como staging no fluxo anterior.
-- As migrations 018–028 foram aplicadas anteriormente e verificadas no projeto conectado; não reaplicar.
+- O CLI identificou o projeto conectado com o rótulo `production`, mas o usuário confirmou explicitamente que o projeto `khorljctuizdvaahywaf` é o **staging**. Todas as operações deste fluxo foram limitadas a esse projeto staging; nenhuma operação foi feita em produção.
+- As migrations 018–029 foram aplicadas e verificadas no projeto staging; não reaplicar.
 - Backup prévio foi exportado para schema público, dados públicos e roles; restauração ainda não foi testada e schemas gerenciados não estão incluídos.
-- Nenhuma alteração de banco, produção, merge ou deploy foi feita nesta etapa.
+- Nenhuma alteração de produção, merge ou deploy foi feita nesta etapa.
 - PR #1 permanece Draft e não mesclado.
 
 
@@ -118,3 +119,15 @@ O teste `supabase/tests/rep_p_migrations.sql` agora exige as três concessões d
 - `rep_ledger`: 0
 
 Essas contagens são apenas o estado no instante da consulta e não constituem evidência de restauração testada ou prontidão operacional.
+
+
+## Estado consolidado após migration 029 — 29/11/2026
+
+- Histórico remoto: 30 registros, incluindo o bootstrap sem arquivo local e 29 migrations REP-P com correspondência nominal local.
+- Migration 029: versão remota efetiva `20261129014436`, `backend_readonly_select_grants`; aplicada no staging e verificada por `has_table_privilege`.
+- `service_role`: SELECT em `employees`, `establishments` e `profiles`; sem INSERT/UPDATE/DELETE nessas três tabelas.
+- `anon` e `authenticated`: sem SELECT/INSERT/UPDATE/DELETE nessas três tabelas.
+- O workflow GitHub Actions agora aplica as 29 migrations locais na ordem explícita, incluindo 029, no PostgreSQL efêmero.
+- Run `46212601409` no commit `d1f283db72741212074a77720867301435972f91`: três jobs aprovados (`build-and-syntax`, `postgres-migrations`, `signer-java`).
+- A equivalência do bootstrap inicial continua sem prova. Não executar `migration repair`, `db push`, nem recriar o bootstrap por suposição.
+- O backup anterior ainda não teve restauração testada; não tratar como backup recuperável validado.
