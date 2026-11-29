@@ -12,7 +12,8 @@
     "test:rep-p": "node --test server/rep-p-server.test.js",
     "test:auth": "node --test server/rep-p-auth.test.js",
     "test:afd": "node --test server/afd-v004.test.js",
-    "test:cades": "node --test server/cades-signer-client.test.js"
+    "test:cades": "node --test server/cades-signer-client.test.js",
+    "test:aej": "node --test server/aej-v002.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
