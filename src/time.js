@@ -250,7 +250,7 @@ function justificationsForDay(value, dayKey) {
     abonoCategories.has(item.category)
     && Date.parse(item.starts_at) <= startMs
     // Legacy records used 23:59 as an inclusive end-of-day marker.
-    && Date.parse(item.ends_at) >= endMs - 60_000);
+    && (Date.parse(item.ends_at) === endMs - 60_000 || Date.parse(item.ends_at) >= endMs));
   return { items, fullDay };
 }
 
