@@ -18,8 +18,7 @@ function formatAejDh(value, timezone) {
   const p = localParts(date, timezone);
   const localMinute = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00`;
   const represented = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));
-  const minuteFloor = Math.floor(date.getTime() / 60000) * 60000;
-  const offsetMinutes = Math.round((represented - minuteFloor) / 60000);
+  const offsetMinutes = Math.round((represented - date.getTime()) / 60000);
   const sign = offsetMinutes >= 0 ? '+' : '-';
   const absolute = Math.abs(offsetMinutes);
   const offset = `${sign}${String(Math.floor(absolute / 60)).padStart(2, '0')}${String(absolute % 60).padStart(2, '0')}`;
@@ -46,7 +45,6 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
   assert(legacyPunches.length === 0, 'Existem marcações legadas no período; sua origem/tratamento precisa ser reconciliado antes do AEJ.');
   assert(justifications.length === 0, 'Existem justificativas no período; classifique ausências e banco de horas antes de gerar o AEJ.');
   const timezone = establishment.timezone || 'America/Sao_Paulo';
-  assert(timezone === 'America/Sao_Paulo', 'Fuso horário ainda não suportado pela conversão AEJ de jornadas.');
   new Intl.DateTimeFormat('en-US', { timeZone: timezone });
   const employeeById = new Map(employees.map((employee) => [String(employee.id), employee]));
   const links = employees.map((employee) => ({
@@ -78,7 +76,7 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
     assert(dailyMarks.length % 2 === 0, `Jornada com número ímpar de marcações em ${key}; exportação AEJ bloqueada.`);
     let expected = ['entrada', 'saida'];
     if (dailyMarks.length >= 4) expected = ['entrada', 'saida_intervalo', 'retorno_intervalo', 'saida'];
-    assert(dailyMarks.length === 2 || dailyMarks.length === 4, `Quantidade de marcações diária não suportada em ${key}; exportação AEJ bloqueada.`);
+    assert(dailyMarks.length <= 24, `Mais de 12 pares de marcações em ${key}; exportação AEJ bloqueada.`);
     for (let index = 0; index < dailyMarks.length; index += 1) {
       const mark = dailyMarks[index];
       const semantic = expected[index % expected.length];
