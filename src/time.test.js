@@ -67,3 +67,12 @@ test('does not infer abono from the generic other category, even for a full day'
   assert.equal(row.balance, null);
   assert.equal(row.fullyExcused, false);
 });
+
+
+test('recognizes legacy 23:59 inclusive end as a full local day', () => {
+  const legacy = { ...fullDay, ends_at: '2026-11-02T23:59:00-03:00' };
+  const row = computeDay('A', day, [], legacy, '2026-11-04');
+  assert.equal(row.fullyExcused, true);
+  assert.equal(row.expected, 0);
+  assert.equal(row.balance, 0);
+});
