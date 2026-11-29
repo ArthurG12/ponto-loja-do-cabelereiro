@@ -1,3 +1,4 @@
+import { isValidCnpj, normalizeCnpj } from './cnpj.js';
 import { createHash } from 'node:crypto';
 
 const SIGNATURE_MARKER = 'ASSINATURA_DIGITAL_EM_ARQUIVO_P7S';
@@ -26,10 +27,14 @@ function numericField(value, width, label, { required = false, pad = ' ' } = {})
 }
 
 function employerIdentifier(value, type, label) {
-  const digits = String(value ?? '');
-  const expected = type === '1' ? 14 : 11;
-  assert(digits.length === expected && [...digits].every((digit) => digit >= '0' && digit <= '9'), `${label} deve conter exatamente ${expected} dígitos.`);
-  return digits.padStart(14, '0');
+  if (type === '1') {
+    const cnpj = normalizeCnpj(value);
+    assert(isValidCnpj(cnpj), `${label} deve conter CNPJ válido de 14 posições, inclusive no formato alfanumérico.`);
+    return cnpj;
+  }
+  const cpf = String(value ?? '');
+  assert(/^\\d{11}$/.test(cpf), `${label} deve conter CPF válido com 11 dígitos.`);
+  return cpf.padStart(14, '0');
 }
 
 function nsrField(value) {
