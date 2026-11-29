@@ -26,7 +26,7 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 
 ## Dados de jornada e PTRP
 
-- [x] Histórico versionado de alterações do código de jornada por colaborador: migration 032 registra criação e toda mudança futura de A/B, com instante efetivo, instante de gravação e ator quando autenticado. A migration não inventa histórico anterior à sua instalação; os horários e pares diários ainda precisam ser integrados ao AEJ.
+- [x] Histórico versionado de alterações do código de jornada por colaborador: migration 032 registra criação e toda mudança futura de A/B, com instante efetivo, instante de gravação e ator quando autenticado; migration 033 fornece consulta backend-only do último horário anterior ao período e alterações dentro dele. A migration não inventa histórico anterior à sua instalação; os horários e pares diários ainda precisam ser integrados ao AEJ.
 - [ ] Identificação e matrícula eSocial do vínculo, quando aplicável.
 - [ ] Regras de jornada, pares de entrada/saída e duração diária em minutos, incluindo tratamento de jornada noturna quando aplicável.
 - [ ] Trilha formal de tratamento de marcações: manter, desconsiderar, incluir manualmente, motivo, autor, data/hora e relação com o original.
