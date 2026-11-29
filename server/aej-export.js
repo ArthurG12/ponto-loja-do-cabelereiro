@@ -100,6 +100,16 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
     }
   }
 
+  const cpfCounts = new Map();
+  for (const employee of employees) {
+    const cpf = String(employee.cpf || '');
+    cpfCounts.set(cpf, (cpfCounts.get(cpf) || 0) + 1);
+  }
+  const multiLinkEmployees = employees.filter((employee) => cpfCounts.get(String(employee.cpf || '')) > 1);
+  for (const employee of multiLinkEmployees) {
+    assert(employee.esocial_registration, `Matrícula eSocial obrigatória para vínculos múltiplos do CPF final ${String(employee.cpf).slice(-4)}.`);
+  }
+
   const repRegistration = requireEnv(env, 'REP_AEJ_INPI_REGISTRATION').replace(/\D/g, '');
   assert(/^\d{17}$/.test(repRegistration), 'Registro INPI do REP-P deve conter 17 dígitos no AEJ.');
   const developerType = requireEnv(env, 'REP_AEJ_DEVELOPER_ID_TYPE');
@@ -120,7 +130,7 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
     reps: [{ id: requireEnv(env, 'REP_AEJ_REP_ID'), type: '3', registration: repRegistration }],
     links,
     marks: preparedMarks,
-    esocial_registrations: employees.filter((employee) => employee.esocial_registration).map((employee) => ({
+    esocial_registrations: multiLinkEmployees.map((employee) => ({
       link_id: String(employee.aej_link_id), registration: employee.esocial_registration,
     })),
     absences: [],
