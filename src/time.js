@@ -245,8 +245,10 @@ function justificationsForDay(value, dayKey) {
   const { start, end } = dayRange(dayKey);
   const startMs = Date.parse(start);
   const endMs = Date.parse(end);
+  const abonoCategories = new Set(['atestado', 'folga']);
   const fullDay = items.length > 0 && items.every((item) =>
-    Date.parse(item.starts_at) <= startMs && Date.parse(item.ends_at) >= endMs);
+    abonoCategories.has(item.category)
+    && Date.parse(item.starts_at) <= startMs && Date.parse(item.ends_at) >= endMs);
   return { items, fullDay };
 }
 
