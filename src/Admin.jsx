@@ -234,7 +234,7 @@ function EmployerPanel({ onSaved }) {
     <p className="muted">Informe os dados reais da Loja do Cabeleireiro. A gravação é protegida por sessão administrativa e gera o evento cadastral correspondente no livro REP-P.</p>
     <form className="form-card" onSubmit={saveResponsible}>
       <label>CPF do responsável
-        <input inputMode="numeric" autoComplete="off" value={responsibleCpf} onChange={(event) => setResponsibleCpf(event.target.value.replace(/\\D/g, '').slice(0, 11))} placeholder="11 números" required maxLength={11} />
+        <input inputMode="numeric" autoComplete="off" value={responsibleCpf} onChange={(event) => setResponsibleCpf(event.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="11 números" required maxLength={11} />
       </label>
       <button className="secondary" type="submit" disabled={busy}>Salvar CPF do responsável</button>
     </form>
@@ -246,10 +246,10 @@ function EmployerPanel({ onSaved }) {
         </select>
       </label>
       <label>{form.employer_id_type === '1' ? 'CNPJ' : 'CPF do empregador'}
-        <input inputMode="numeric" autoComplete="off" value={form.employer_document} onChange={(event) => setForm({ ...form, employer_document: event.target.value.replace(/\\D/g, '').slice(0, form.employer_id_type === '1' ? 14 : 11) })} required maxLength={form.employer_id_type === '1' ? 14 : 11} />
+        <input inputMode="numeric" autoComplete="off" value={form.employer_document} onChange={(event) => setForm({ ...form, employer_document: event.target.value.replace(/\D/g, '').slice(0, form.employer_id_type === '1' ? 14 : 11) })} required maxLength={form.employer_id_type === '1' ? 14 : 11} />
       </label>
       <label>CAEPF ou CNO (se aplicável)
-        <input inputMode="numeric" autoComplete="off" value={form.cno_caepf} onChange={(event) => setForm({ ...form, cno_caepf: event.target.value.replace(/\\D/g, '').slice(0, 14) })} />
+        <input inputMode="numeric" autoComplete="off" value={form.cno_caepf} onChange={(event) => setForm({ ...form, cno_caepf: event.target.value.replace(/\D/g, '').slice(0, 14) })} />
       </label>
       <label>Razão social ou nome do empregador
         <input value={form.legal_name} onChange={(event) => setForm({ ...form, legal_name: event.target.value.slice(0, 150) })} required maxLength={150} />
