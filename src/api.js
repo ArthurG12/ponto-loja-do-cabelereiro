@@ -27,10 +27,29 @@ function messageFrom(error, fallback) {
   return raw.replace(/^P0001:\s*/, '');
 }
 
+async function adminRequest(path) {
+  if (!repApiUrl) return { ok: false, error: 'Servidor administrativo REP-P não configurado.' };
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token) return { ok: false, error: 'Sessão administrativa expirada.' };
+  try {
+    const response = await fetch(`${repApiUrl}${path}`, {
+      headers: { authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    const result = await response.json();
+    if (!response.ok || result?.ok !== true) {
+      return { ok: false, error: result?.error || 'Consulta administrativa indisponível.' };
+    }
+    return result;
+  } catch {
+    return { ok: false, error: 'Servidor administrativo REP-P indisponível.' };
+  }
+}
+
 async function remoteStaff() {
-  const { data, error } = await supabase.from('employees').select('id,full_name,schedule_code,active,photo_url,cpf').order('full_name');
-  if (error) return { ok: false, error: messageFrom(error, 'Não foi possível carregar a equipe.'), employees: [] };
-  return { ok: true, employees: data || [] };
+  const result = await adminRequest('/api/rep-p/admin/employees');
+  return { ok: result.ok, error: result.error, employees: result.employees || [] };
 }
 
 const remoteApi = {
@@ -38,21 +57,19 @@ const remoteApi = {
   adminConfigured() { return true; },
   async refreshStatus() { return { ok: true, adminConfigured: true }; },
   async isAdminUnlocked() {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) return false;
-    const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.session.user.id).maybeSingle();
-    return profile?.role === 'admin';
+    const result = await adminRequest('/api/rep-p/admin/session');
+    return result.ok === true;
   },
   async setupAdmin() {
     return { ok: false, error: 'Crie o administrador no Supabase, como explica o README.' };
   },
   async adminLogin({ email, password }) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { ok: false, error: 'Não foi possível entrar. Confira e-mail e senha.' };
-    const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
-    if (profile?.role !== 'admin') {
+    const authorization = await adminRequest('/api/rep-p/admin/session');
+    if (!authorization.ok) {
       await supabase.auth.signOut();
-      return { ok: false, error: 'Esta conta não possui permissão de administrador.' };
+      return { ok: false, error: authorization.error || 'Esta conta não possui permissão de administrador.' };
     }
     return { ok: true };
   },
@@ -128,31 +145,14 @@ const remoteApi = {
     return { ok: false, error: 'Servidor REP-P não configurado. A marcação não foi registrada.' };
   },
   async punchesBetween(start, end) {
-    const { data, error } = await supabase.from('punches').select('id,employee_id,punch_type,recorded_at,source,voided_at,void_reason').gte('recorded_at', start).lt('recorded_at', end).order('recorded_at');
-    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível carregar os registros.'), punches: [] };
-
-    if (!repApiUrl) return { ok: true, punches: data || [] };
-
-    const { data: repMarks, error: repError } = await supabase
-      .from('time_marks')
-      .select('id,employee_id,punch_type,recorded_at,source,nsr')
-      .gte('recorded_at', start)
-      .lt('recorded_at', end)
-      .order('recorded_at');
-    if (repError) {
-      return { ok: false, error: messageFrom(repError, 'Não foi possível carregar as marcações REP-P.'), punches: [] };
-    }
-
-    const combined = [
-      ...(data || []),
-      ...(repMarks || []).map((mark) => ({ ...mark, voided_at: null, void_reason: null })),
-    ].sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at));
-    return { ok: true, punches: combined };
+    const query = new URLSearchParams({ start, end });
+    const result = await adminRequest(`/api/rep-p/admin/punches?${query.toString()}`);
+    return { ok: result.ok, error: result.error, punches: result.punches || [] };
   },
   async justificationsBetween(start, end) {
-    const { data, error } = await supabase.from('justifications').select('id,employee_id,category,starts_at,ends_at,notes').is('voided_at', null).lte('starts_at', end).gte('ends_at', start);
-    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível carregar os abonos.'), justifications: [] };
-    return { ok: true, justifications: data || [] };
+    const query = new URLSearchParams({ start, end });
+    const result = await adminRequest(`/api/rep-p/admin/justifications?${query.toString()}`);
+    return { ok: result.ok, error: result.error, justifications: result.justifications || [] };
   },
   async saveEmployee(input) {
     const { error } = await supabase.rpc('admin_save_employee', {
