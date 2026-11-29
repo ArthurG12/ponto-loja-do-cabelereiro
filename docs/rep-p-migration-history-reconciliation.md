@@ -12,7 +12,7 @@ Comando executado pelo operador:
 npx --yes supabase@latest migration list --linked
 ```
 
-O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A fotografia inicial exibiu 29 versões remotas. Após a aplicação das migrations 029 e 030 em 29/11/2026, o histórico remoto passou a conter **31 registros** (bootstrap + 30 migrations REP-P). A branch contém **30 arquivos locais** em `supabase/migrations/`.
+O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A fotografia inicial exibiu 29 versões remotas. Após a aplicação das migrations 029–031 em 29/11/2026, o histórico remoto passou a conter **32 registros** (bootstrap + 31 migrations REP-P). A branch contém **31 arquivos locais** em `supabase/migrations/`.
 
 ## Histórico remoto confirmado
 
@@ -49,10 +49,11 @@ O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A fotografi
 | 20261129012008 | justifications_voided_by_index |
 | 20261129014436 | backend_readonly_select_grants |
 | 20261129015036 | backend_admin_read_grants |
+| 20261129020804 | alphanumeric_cnpj_support |
 
 ## Correspondência nominal candidata
 
-Os 30 nomes remotos REP-P correspondem nominalmente aos sufixos dos 30 arquivos locais `202611260001`–`202611260007`, `202611270008`–`202611270017`, `202611280018`–`202611280028` e `20261129014436` e `20261129015036`. Isso sugere correspondência nominal de 30 para 30, mas **não prova que o conteúdo de cada arquivo seja idêntico ao SQL aplicado no remoto**.
+Os 31 nomes remotos REP-P correspondem nominalmente aos sufixos dos 31 arquivos locais `202611260001`–`202611260007`, `202611270008`–`202611270017`, `202611280018`–`202611280028` e `20261129014436` e `20261129015036` e `20261129020804`. Isso sugere correspondência nominal de 31 para 31, mas **não prova que o conteúdo de cada arquivo seja idêntico ao SQL aplicado no remoto**.
 
 ## Evidência adicional: schema base no Git
 
@@ -63,7 +64,7 @@ Entretanto, `supabase/schema.sql` **não é** uma migration chamada `bootstrap_p
 ## Verificações executadas
 
 - Consulta read-only ao catálogo remoto: 31 registros, PostgreSQL 17.12, database `postgres`, role da sessão `postgres`.
-- Árvore Git da branch: exatamente 30 arquivos em `supabase/migrations/`; nenhum arquivo local de bootstrap.
+- Árvore Git da branch: exatamente 31 arquivos em `supabase/migrations/`; nenhum arquivo local de bootstrap.
 - Árvore Git de `main`: contém `supabase/schema.sql`, sem pasta local de migrations.
 - CI do commit `bd548e87a9e32f24186e1a9057469721ffed5a54`: concluída com sucesso nos jobs `postgres-migrations`, `build-and-syntax` e `signer-java`.
 - CI do commit `3ee7055f3c1fb2620fcf13c30a1b511a9b71954e`: concluída com sucesso nos três jobs, incluindo build Docker do assinador; valida os testes de leitura administrativa e migration 030.
@@ -84,7 +85,7 @@ Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQ
 ## Segurança e estado do trabalho
 
 - O CLI identificou o projeto conectado com o rótulo `production`, mas o usuário confirmou explicitamente que o projeto `khorljctuizdvaahywaf` é o **staging**. Todas as operações deste fluxo foram limitadas a esse projeto staging; nenhuma operação foi feita em produção.
-- As migrations 018–030 foram aplicadas e verificadas no projeto staging; não reaplicar.
+- As migrations 018–031 foram aplicadas e verificadas no projeto staging; não reaplicar.
 - Backup prévio foi exportado para schema público, dados públicos e roles; restauração ainda não foi testada e schemas gerenciados não estão incluídos.
 - Nenhuma alteração de produção, merge ou deploy foi feita nesta etapa.
 - PR #1 permanece Draft e não mesclado.
@@ -128,6 +129,7 @@ Essas contagens são apenas o estado no instante da consulta e não constituem e
 - Histórico remoto: 31 registros, incluindo o bootstrap sem arquivo local e 30 migrations REP-P com correspondência nominal local.
 - Migration 029: versão remota efetiva `20261129014436`, `backend_readonly_select_grants`; aplicada no staging e verificada por `has_table_privilege`.
 - Migration 030: versão remota efetiva `20261129015036`, `backend_admin_read_grants`; aplicada no staging e verificada por `has_table_privilege`.
+- Migration 031: versão remota efetiva `20261129020804`, `alphanumeric_cnpj_support`; aplicada no staging e verificada com vetores oficiais de CNPJ e privilégios.
 - `service_role`: SELECT em `employees`, `establishments` e `profiles`; sem INSERT/UPDATE/DELETE nessas três tabelas.
 - `anon` e `authenticated`: sem SELECT/INSERT/UPDATE/DELETE nessas três tabelas.
 - O workflow GitHub Actions agora aplica as 29 migrations locais na ordem explícita, incluindo 029, no PostgreSQL efêmero.
@@ -144,3 +146,12 @@ Essas contagens são apenas o estado no instante da consulta e não constituem e
 - Verificação read-only pós-aplicação: `service_role` tem SELECT e não tem INSERT/UPDATE/DELETE nas três tabelas. `authenticated` não tem SELECT em `punches` e `time_marks`; `justifications` conserva a leitura autenticada já existente e protegida por RLS. `anon` não tem SELECT nas três tabelas.
 - Essa concessão dá suporte às novas rotas administrativas backend-only, que validam token com Supabase Auth e papel admin antes de consultar. Não concede acesso de leitura ao navegador para `punches` ou `time_marks`.
 - O CI aplica migration 030 em PostgreSQL efêmero e testa os grants read-only.
+
+
+## Migration 031 — CNPJ alfanumérico — 29/11/2026
+
+- Arquivo: `supabase/migrations/20261129020804_alphanumeric_cnpj_support.sql`.
+- Versão remota efetiva `20261129020804`; aplicada no projeto staging confirmado pelo usuário.
+- Implementa `rep_is_valid_cnpj` com o algoritmo módulo 11 oficial da Receita Federal e adapta o gatilho AFD tipo 2 e a RPC `admin_save_establishment` para preservar letras e normalizar em maiúsculas.
+- Vetores SQL pós-aplicação: CNPJ alfanumérico `12ABC34501DE35` válido; CNPJ numérico `12345678000195` válido; DV alfanumérico incorreto rejeitado.
+- `anon`, `authenticated` e `service_role` não têm EXECUTE direto na função de validação.
