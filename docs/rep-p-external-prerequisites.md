@@ -63,7 +63,7 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 - Assinador Java CAdES com testes sintéticos e verificação OpenSSL no CI, sem certificado ICP-Brasil real provisionado.
 - Serializador estrito AEJ 002 isolado, com testes; ainda não é a geração PTRP integrada.
 - Rotas administrativas backend-only e painel para cadastrar dados reais do empregador.
-- Migrations 001–030 aplicadas no projeto Supabase staging confirmado pelo titular.
+- Migrations 001–031 aplicadas no projeto Supabase staging confirmado pelo titular.
 
 ## Bloqueios de liberação
 
