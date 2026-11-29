@@ -14,6 +14,7 @@
     "test:afd": "node --test server/afd-v004.test.js",
     "test:cades": "node --test server/cades-signer-client.test.js",
     "test:aej": "node --test server/aej-v002.test.js",
+    "test:aej-schedules": "node --test server/aej-schedules.test.js",
     "test:cnpj": "node --test server/cnpj.test.js"
   },
   "dependencies": {
