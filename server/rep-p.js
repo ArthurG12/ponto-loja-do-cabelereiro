@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { buildAfdV004, candidateType7Hash } from './afd-v004.js';
 import { buildAejFromSnapshot } from './aej-export.js';
+import { buildEspelhoPreview } from './espelho.js';
 
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -414,6 +415,93 @@ export async function prepareRepAejExport({ startDate, endDate }) {
     generatedAt: new Date(),
   });
   return { buffer, signed: false, recordCount: marks.length };
+}
+
+
+export async function prepareRepEspelho({ startDate, endDate }) {
+  if (!configured || !supabase) return { ok: false, error: 'Backend REP-P indisponível.' };
+  if (!validIsoDate(startDate) || !validIsoDate(endDate) || startDate > endDate) {
+    return { ok: false, error: 'Período do Espelho inválido.' };
+  }
+  const firstDay = new Date(`${startDate}T00:00:00.000Z`);
+  const lastDay = new Date(`${endDate}T00:00:00.000Z`);
+  const dayCount = Math.round((lastDay - firstDay) / 86400000) + 1;
+  if (dayCount > 31) return { ok: false, error: 'O período máximo do Espelho é de 31 dias.' };
+
+  const { data: establishment, error: establishmentError } = await supabase
+    .from('establishments')
+    .select('id,timezone,active')
+    .eq('id', establishmentId)
+    .maybeSingle();
+  if (establishmentError || !establishment?.active) return { ok: false, error: 'Estabelecimento REP-P não encontrado ou inativo.' };
+  if (establishment.timezone !== 'America/Sao_Paulo') return { ok: false, error: 'Fuso horário ainda não suportado para o Espelho.' };
+
+  const rangeStart = localMidnightUtc(startDate, establishment.timezone);
+  const nextDay = new Date(lastDay.getTime() + 86400000).toISOString().slice(0, 10);
+  const rangeEnd = localMidnightUtc(nextDay, establishment.timezone);
+  const startIso = rangeStart.toISOString();
+  const endIso = rangeEnd.toISOString();
+
+  const employeeResult = await fetchAdminRows(() => supabase.from('employees')
+    .select('id,full_name,cpf,active')
+    .eq('establishment_id', establishmentId)
+    .order('full_name'));
+  if (employeeResult.error || !employeeResult.data?.length || employeeResult.data.length > 500) {
+    return { ok: false, error: 'Não foi possível carregar até 500 empregados para o Espelho.' };
+  }
+  const employeeIds = employeeResult.data.map((employee) => employee.id);
+  const [repMarks, legacyMarks, justificationResult, historyResult] = await Promise.all([
+    fetchAdminRows(() => supabase.from('time_marks')
+      .select('id,employee_id,punch_type,recorded_at,source,nsr')
+      .eq('establishment_id', establishmentId)
+      .gte('recorded_at', startIso).lt('recorded_at', endIso)
+      .order('recorded_at').order('nsr')),
+    fetchAdminRows(() => supabase.from('punches')
+      .select('id,employee_id,punch_type,recorded_at,source,voided_at,void_reason')
+      .in('employee_id', employeeIds)
+      .gte('recorded_at', startIso).lt('recorded_at', endIso)
+      .order('recorded_at')),
+    fetchAdminRows(() => supabase.from('justifications')
+      .select('id,employee_id,category,starts_at,ends_at,notes,voided_at')
+      .is('voided_at', null)
+      .in('employee_id', employeeIds)
+      .lte('starts_at', endIso).gte('ends_at', startIso)
+      .order('starts_at')),
+    supabase.rpc('get_employee_schedule_history', {
+      p_employee_ids: employeeIds,
+      p_start: startIso,
+      p_end: endIso,
+    }),
+  ]);
+  if (repMarks.error || legacyMarks.error || justificationResult.error || historyResult.error) {
+    console.error('Falha ao consultar dados do Espelho:', repMarks.error?.code || legacyMarks.error?.code || justificationResult.error?.code || historyResult.error?.code || 'sem código');
+    return { ok: false, error: 'Não foi possível carregar os dados de jornada do Espelho.' };
+  }
+  const marks = [
+    ...(repMarks.data || []).map((mark) => ({ ...mark, voided_at: null, void_reason: null })),
+    ...(legacyMarks.data || []),
+  ];
+  const todayParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: establishment.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const todayValues = Object.fromEntries(todayParts.map((part) => [part.type, part.value]));
+  const today = `${todayValues.year}-${todayValues.month}-${todayValues.day}`;
+  try {
+    return {
+      ok: true,
+      report: buildEspelhoPreview({
+        employees: employeeResult.data,
+        history: historyResult.data || [],
+        marks,
+        justifications: justificationResult.data || [],
+        startDate,
+        endDate,
+        today,
+      }),
+    };
+  } catch (error) {
+    return { ok: false, error: error.message || 'Não foi possível calcular o Espelho.' };
+  }
 }
 
 export async function prepareRepAfdExport({ startDate, endDate }) {
