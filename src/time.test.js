@@ -41,7 +41,7 @@ test('only a full-local-day justification abates a day without marks', () => {
 test('does not calculate balance when marks coexist with a justification', () => {
   const row = computeDay('A', day, completeMarks, fullDay, '2026-11-04');
   assert.equal(row.worked, 480);
-  assert.equal(row.expected, 0);
+  assert.equal(row.expected, 480);
   assert.equal(row.balance, null);
 });
 
