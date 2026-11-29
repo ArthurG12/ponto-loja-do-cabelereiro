@@ -75,6 +75,8 @@ $function$;
 
 revoke all on function public.admin_save_employee(uuid, text, text, text, boolean, text)
   from public, anon, authenticated;
+revoke all on function public.admin_save_employee(uuid, text, text, text, boolean, text, text)
+  from public, anon, authenticated;
 grant execute on function public.admin_save_employee(uuid, text, text, text, boolean, text, text)
   to authenticated;
 
