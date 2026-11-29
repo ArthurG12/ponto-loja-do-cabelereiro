@@ -185,6 +185,7 @@ const remoteApi = {
       p_pin: input.pin || null,
       p_active: input.active !== false,
       p_cpf: String(input.cpf || '').replace(/\D/g, ''),
+      p_esocial_registration: String(input.esocial_registration || '').trim() || null,
     });
     if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar a colaboradora.') };
     return { ok: true };
