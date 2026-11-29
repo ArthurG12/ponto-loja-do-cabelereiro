@@ -246,7 +246,7 @@ function EmployerPanel({ onSaved }) {
         </select>
       </label>
       <label>{form.employer_id_type === '1' ? 'CNPJ' : 'CPF do empregador'}
-        <input inputMode="numeric" autoComplete="off" value={form.employer_document} onChange={(event) => setForm({ ...form, employer_document: event.target.value.replace(/\D/g, '').slice(0, form.employer_id_type === '1' ? 14 : 11) })} required maxLength={form.employer_id_type === '1' ? 14 : 11} />
+        <input inputMode={form.employer_id_type === '1' ? 'text' : 'numeric'} autoComplete="off" autoCapitalize="characters" spellCheck={false} value={form.employer_document} onChange={(event) => setForm({ ...form, employer_document: form.employer_id_type === '1' ? event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14) : event.target.value.replace(/\D/g, '').slice(0, 11) })} required maxLength={form.employer_id_type === '1' ? 14 : 11} placeholder={form.employer_id_type === '1' ? '14 posições (letras e números)' : '11 números'} />
       </label>
       <label>CAEPF ou CNO (se aplicável)
         <input inputMode="numeric" autoComplete="off" value={form.cno_caepf} onChange={(event) => setForm({ ...form, cno_caepf: event.target.value.replace(/\D/g, '').slice(0, 14) })} />
