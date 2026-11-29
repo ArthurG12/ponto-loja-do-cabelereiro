@@ -262,7 +262,7 @@ export function computeDay(schedule, dayKey, dayPunches, excuse, today) {
   const worked = workedMinutes(punches);
   const start = shiftStart(schedule, dayKey);
   const late = by.entrada && start != null ? Math.max(0, minutesOf(by.entrada.recorded_at) - start) : 0;
-  const expected = fullDay ? 0 : expectedMinutes(schedule, dayKey);
+  const expected = fullDay && !punches.length ? 0 : expectedMinutes(schedule, dayKey);
   let balance = null;
   let incomplete = false;
   let missing = false;
