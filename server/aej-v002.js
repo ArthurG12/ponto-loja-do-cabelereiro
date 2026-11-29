@@ -1,3 +1,4 @@
+import { isValidCnpj, normalizeCnpj } from './cnpj.js';
 const SIGNATURE_MARKER = 'ASSINATURA_DIGITAL_EM_ARQUIVO_P7S';
 const TYPES = ['01', '02', '03', '04', '05', '06', '07', '08', '99'];
 
@@ -16,6 +17,14 @@ function digits(value, label, lengths, { required = false } = {}) {
   assert(/^\d*$/.test(text), `${label} deve conter somente dígitos.`);
   assert(!text || lengths.includes(text.length), `${label} deve conter ${lengths.join(' ou ')} dígitos.`);
   return text;
+}
+function employerDocument(value, type, label) {
+  if (type === '1') {
+    const cnpj = normalizeCnpj(value);
+    assert(isValidCnpj(cnpj), `${label} deve conter CNPJ válido de 14 posições, inclusive alfanumérico.`);
+    return cnpj;
+  }
+  return digits(value, label, [11], { required: true });
 }
 function date(value, label) {
   const text = String(value || '');
@@ -47,7 +56,7 @@ export function buildAejV002(input) {
   const h = input.header || {};
   const employerType = String(h.employer_id_type || '');
   assert(['1', '2'].includes(employerType), 'Tipo de identificação do empregador inválido.');
-  const employerDocument = digits(h.employer_document, 'Documento do empregador', [employerType === '1' ? 14 : 11], { required: true });
+  const employerDoc = employerDocument(h.employer_document, employerType, 'Documento do empregador');
   const caepf = digits(h.caepf, 'CAEPF', [14]);
   const cno = digits(h.cno, 'CNO', [12]);
   const initial = date(h.start_date, 'Data inicial');
@@ -59,7 +68,7 @@ export function buildAejV002(input) {
   const counts = Object.fromEntries(TYPES.map((type) => [type, 0]));
   const add = (type, fields) => { lines.push(row(type, fields)); counts[type] += 1; };
 
-  add('01', [employerType, employerDocument, caepf, cno, legalName, initial, final, generated, '002']);
+  add('01', [employerType, employerDoc, caepf, cno, legalName, initial, final, generated, '002']);
 
   const reps = input.reps || [];
   assert(reps.length > 0, 'Informe ao menos um REP utilizado no AEJ.');
@@ -153,7 +162,7 @@ export function buildAejV002(input) {
     clean(p.name, 'Nome do PTRP', 150, { required: true }),
     clean(p.version, 'Versão do PTRP', 8, { required: true }),
     String(p.developer_id_type || ''),
-    digits(p.developer_document, 'Documento do desenvolvedor', [11, 14], { required: true }),
+    employerDocument(p.developer_document, String(p.developer_id_type || ''), 'Documento do desenvolvedor'),
     clean(p.developer_name, 'Nome do desenvolvedor', 150, { required: true }),
     clean(p.developer_email, 'E-mail do desenvolvedor', 50, { required: true }),
   ]);
