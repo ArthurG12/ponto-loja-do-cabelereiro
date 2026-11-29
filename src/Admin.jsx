@@ -244,7 +244,7 @@ function EmployerPanel({ onSaved }) {
           const type = event.target.value;
           const document = type === '1'
             ? form.employer_document.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14)
-            : form.employer_document.replace(/\\D/g, '').slice(0, 11);
+            : form.employer_document.replace(/\D/g, '').slice(0, 11);
           setForm({ ...form, employer_id_type: type, employer_document: document });
         }}>
           <option value="1">CNPJ</option>
