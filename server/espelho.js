@@ -93,7 +93,7 @@ function coversWholeLocalDay(item, day) {
   const { dayStart, nextDayStart } = localDayBounds(day);
   return Number.isFinite(start) && Number.isFinite(end)
     && ['atestado', 'folga'].includes(item.category)
-    && start <= dayStart && end >= nextDayStart - 60_000 && end > start;
+    && start <= dayStart && (end === nextDayStart - 60_000 || end >= nextDayStart) && end > start;
 }
 
 /**
