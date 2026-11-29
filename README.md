@@ -140,3 +140,7 @@ A rota administrativa `GET /api/rep-p/aej?start=AAAA-MM-DD&end=AAAA-MM-DD` exige
 A preparação bloqueia exportação quando encontra marcações legadas ou justificativas no período, sequências diárias ímpares ou não suportadas, fonte/coletor divergente, horário sem histórico ou configuração legal incompleta. Não converte justificativas automaticamente em ausências ou banco de horas.
 
 Configure no ambiente privado, somente após confirmação documental: `REP_AEJ_REP_ID`, `REP_AEJ_INPI_REGISTRATION`, `REP_AEJ_PTRP_NAME`, `REP_AEJ_PTRP_VERSION`, `REP_AEJ_DEVELOPER_ID_TYPE`, `REP_AEJ_DEVELOPER_DOCUMENT`, `REP_AEJ_DEVELOPER_NAME`, `REP_AEJ_DEVELOPER_EMAIL`; CAEPF e CNO somente quando aplicáveis (`REP_AEJ_CAEPF`, `REP_AEJ_CNO`). Nunca use dados de exemplo em produção.
+
+### Espelho de Ponto — prévia administrativa
+
+A rota `GET /api/rep-p/admin/espelho?start=AAAA-MM-DD&end=AAAA-MM-DD` exige administrador e gera uma prévia estruturada (JSON) por empregado e dia, com jornada contratual versionada, marcações originais/legadas, justificativas, minutos trabalhados, atrasos, saldo e dias incompletos/sem marcação. O período é limitado a 31 dias. Não inventa batidas ausentes e não declara o relatório assinado. A assinatura PAdES ICP-Brasil, a emissão PDF final e o acesso/extração pelo trabalhador por pelo menos 48 horas continuam pendentes.
