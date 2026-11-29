@@ -63,7 +63,7 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
   for (const mark of marks) {
     const employeeId = String(mark.employee_id);
     assert(employeeById.has(employeeId), 'Marcação AEJ referencia empregado não carregado.');
-    assert(mark.source === 'tablet', 'Origem da marcação REP-P não reconhecida para AEJ.');
+    assert(mark.source === 'tablet' && mark.is_offline === false, 'Origem ou estado offline da marcação REP-P não reconhecido para AEJ.');
     assert(mark.collector_type === env.REP_COLLECTOR_TYPE, 'Tipo do coletor da marcação diverge da configuração REP-P.');
     assert(mark.collector_id === env.REP_COLLECTOR_ID, 'Identificador do coletor da marcação diverge da configuração REP-P.');
     const day = localParts(new Date(mark.recorded_at), timezone);
