@@ -1,0 +1,73 @@
+# REP-P — dependências externas e checklist de conclusão
+
+Este documento separa o que pode ser desenvolvido no repositório do que depende de identidade real, serviços externos, operação ou validação especializada. Não preencher campos com dados fictícios para fazer a exportação passar.
+
+## Identidade legal e registros
+
+- [ ] Nome/razão social exato do empregador.
+- [ ] Tipo e número real do CNPJ ou CPF do empregador, validado pelo titular.
+- [ ] CAEPF ou CNO, quando aplicável, identificando qual dos dois é o campo correto.
+- [ ] Local real de prestação dos serviços.
+- [ ] CPF válido do responsável administrativo, informado diretamente no painel autenticado — nunca em issue, commit, log ou conversa.
+- [ ] Nome civil do desenvolvedor pessoa física, CPF e e-mail de contato.
+- [ ] Número de registro do programa no INPI. O campo não pode ser preenchido com número de protocolo fictício nem com o identificador do GitHub.
+- [ ] Nome e versão finais do PTRP e do REP-P coerentes com os arquivos e o registro INPI.
+
+## Certificado e assinatura digital
+
+- [ ] Certificado ICP-Brasil válido e adequado ao desenvolvedor pessoa física, com uso de assinatura digital.
+- [ ] Arquivo PKCS#12/PFX e senha armazenados em secret manager/HSM ou volume privado; nunca no GitHub, frontend, issue ou chat.
+- [ ] Fingerprint SHA-256 confirmado por canal independente e fixado na configuração privada.
+- [ ] Cadeias ICP-Brasil v5/v12 oficiais, LPA CAdES vigente, assinatura da LPA e PA DER/sidecar atuais, com hashes verificados.
+- [ ] OCSP/LCR acessíveis para certificados finais e de ACs.
+- [ ] Serviço Java CAdES executado em rede privada com HTTPS, autenticação forte e armazenamento de chaves fora da imagem.
+- [ ] Verificação independente da assinatura gerada por ferramenta distinta (por exemplo, OpenSSL/validador ICP-Brasil) e relatório de ensaio arquivado.
+- [ ] Perfil PAdES separado para comprovantes individuais; CAdES destacado de AFD/AEJ não é substituto de PAdES.
+
+## Dados de jornada e PTRP
+
+- [ ] Histórico versionado dos horários contratuais com vigência por colaborador e dia.
+- [ ] Identificação e matrícula eSocial do vínculo, quando aplicável.
+- [ ] Regras de jornada, pares de entrada/saída e duração diária em minutos, incluindo tratamento de jornada noturna quando aplicável.
+- [ ] Trilha formal de tratamento de marcações: manter, desconsiderar, incluir manualmente, motivo, autor, data/hora e relação com o original.
+- [ ] Classificação de fonte da marcação conforme AEJ 002 (O/I/P/X/T), sem reclassificar registros antigos automaticamente.
+- [ ] Eventos documentados de DSR, faltas não justificadas, banco de horas e folgas compensatórias, com minutos/direção do movimento quando aplicável.
+- [ ] Implementação integrada de geração AEJ 002 e Espelho de Ponto, alimentada pelos dados acima e validada com arquivos de referência do MTE.
+- [ ] Testes de períodos com jornada atravessando meia-noite, mudança de horário, marcações incompletas, abonos e ajustes.
+
+## HLB e infraestrutura
+
+- [ ] Infraestrutura do processo REP-P sincronizada continuamente com a Hora Legal Brasileira; NTP do Observatório Nacional: 200.20.186.75:123/UDP e 200.20.186.94:123/UDP.
+- [ ] Evidência operacional do sincronismo e medição do desvio do relógio do banco que grava clock_timestamp(); não presumir que o relógio do Node prova o relógio do PostgreSQL gerenciado.
+- [ ] Monitor externo independente para quedas abruptas e recuperação; evento AFD tipo 6 de indisponibilidade/retorno deve refletir fatos reais.
+- [ ] Limitação distribuída de tentativas por IP e identidade no gateway confiável, com IP do cliente obtido somente de proxy explicitamente confiável.
+- [ ] Backups automáticos, retenção, cópia externa e ensaio de restauração em ambiente isolado.
+- [ ] Alta disponibilidade/redundância e plano de recuperação compatíveis com a ARP.
+- [ ] Logs e alertas sem PIN, CPF completo, tokens, chaves, PFX ou conteúdo pessoal desnecessário.
+
+## Validação funcional e documental
+
+- [ ] Teste ponta a ponta com contas Auth reais separadas de administrador e colaborador no staging, sem compartilhar senhas/tokens.
+- [ ] Teste de marcação online, idempotência, sequência NSR, bloqueio por PIN, acesso cruzado, justificativas e auditoria.
+- [ ] Teste do comprovante após cada marcação, acesso automático e extração pelo trabalhador por pelo menos 48 horas.
+- [ ] Testes AFD v004 e AEJ 002 com validador independente, assinatura destacada e contagens/registros conferidos.
+- [ ] Registro INPI do programa concluído.
+- [ ] Revisão jurídica/trabalhista dos fluxos e dos documentos.
+- [ ] Atestado Técnico e Termo de Responsabilidade preenchidos e assinados somente após os ensaios e a confirmação de conformidade.
+- [ ] Plano de implantação, treinamento do empregador e procedimento de suporte.
+
+## O que já está implementado no repositório
+
+- Backend REP-P isolado, marcações originais imutáveis, NSR por estabelecimento, ledger AFD e trilha de eventos.
+- Serializador AFD v004 candidato, bloqueado antes de entrega.
+- Assinador Java CAdES com testes sintéticos e verificação OpenSSL no CI, sem certificado ICP-Brasil real provisionado.
+- Serializador estrito AEJ 002 isolado, com testes; ainda não é a geração PTRP integrada.
+- Rotas administrativas backend-only e painel para cadastrar dados reais do empregador.
+- Migrations 001–030 aplicadas no projeto Supabase staging confirmado pelo titular.
+
+## Bloqueios de liberação
+
+- AFD/AEJ não podem ser entregues sem assinatura real e verificação independente.
+- A aplicação não pode ser declarada REP-P conforme enquanto os requisitos acima estiverem sem evidência.
+- O projeto Supabase conectado é staging; não fazer deploy, merge ou migração para produção sem autorização específica.
+- O PR #1 deve permanecer Draft e aberto até a revisão e autorização expressa de merge.
