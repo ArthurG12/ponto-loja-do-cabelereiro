@@ -68,3 +68,11 @@ test('rejects a modified trailer count after serialization', () => {
   const tampered = original.replace('99|1|1|1|1|2|0|1|1', '99|1|1|1|1|3|0|1|1');
   assert.throws(() => validateAejV002(Buffer.from(tampered, 'latin1')), /Contagem do registro 05 diverge/);
 });
+
+
+test('accepts the official alphanumeric CNPJ example in AEJ header', () => {
+  const data = sample();
+  data.header.employer_document = '12.ABC.345/01DE-35';
+  const output = buildAejV002(data).toString('latin1');
+  assert.ok(output.startsWith('01|1|12ABC34501DE35|'));
+});
