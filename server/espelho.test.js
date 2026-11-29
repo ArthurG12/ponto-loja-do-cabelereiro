@@ -16,7 +16,7 @@ const input = () => ({
   ],
   justifications: [{
     employee_id: 'employee-1', category: 'atestado',
-    starts_at: '2026-11-03T00:00:00-03:00', ends_at: '2026-11-03T23:59:00-03:00',
+    starts_at: '2026-11-03T00:00:00-03:00', ends_at: '2026-11-04T00:00:00-03:00',
     notes: 'Documento conferido',
   }],
 });
