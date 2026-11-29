@@ -326,3 +326,52 @@ test('AEJ route rejects unknown and duplicate query parameters before authentica
   });
   assert.equal(authCalls, 0);
 });
+
+test('admin Espelho endpoint returns an unsigned preview only to administrators', async () => {
+  let reportCalls = 0;
+  await withTestServer({
+    readiness: () => true,
+    authenticateAdmin: async (token) => token === 'admin-token'
+      ? { ok: true, userId: 'admin-id' }
+      : { ok: false },
+    adminEspelho: async ({ startDate, endDate }) => {
+      reportCalls += 1;
+      return { ok: true, report: { signed: false, period: { start: startDate, end: endDate } } };
+    },
+  }, async (url) => {
+    const denied = await fetch(`${url}/api/rep-p/admin/espelho?start=2026-11-02&end=2026-11-30`, {
+      headers: { authorization: 'Bearer employee-token' },
+    });
+    assert.equal(denied.status, 401);
+    assert.equal(reportCalls, 0);
+    const response = await fetch(`${url}/api/rep-p/admin/espelho?start=2026-11-02&end=2026-11-30`, {
+      headers: { authorization: 'Bearer admin-token' },
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.report.signed, false);
+    assert.deepEqual(body.report.period, { start: '2026-11-02', end: '2026-11-30' });
+    assert.equal(reportCalls, 1);
+  });
+});
+
+test('admin Espelho endpoint rejects unknown and duplicate query parameters', async () => {
+  let reportCalls = 0;
+  await withTestServer({
+    readiness: () => true,
+    authenticateAdmin: async () => ({ ok: true, userId: 'admin-id' }),
+    adminEspelho: async () => { reportCalls += 1; return { ok: true }; },
+  }, async (url) => {
+    for (const query of [
+      '?start=2026-11-02&start=2026-11-03&end=2026-11-30',
+      '?start=2026-11-02&end=2026-11-30&employee_id=other',
+      '?start=2026-11-02',
+    ]) {
+      const response = await fetch(`${url}/api/rep-p/admin/espelho${query}`, {
+        headers: { authorization: 'Bearer admin-token' },
+      });
+      assert.equal(response.status, 400);
+    }
+  });
+  assert.equal(reportCalls, 0);
+});
