@@ -26,6 +26,24 @@ begin
     raise exception 'Índices de cobertura das chaves estrangeiras estão incompletos.';
   end if;
 
+  if not has_table_privilege('service_role', 'public.employees', 'SELECT')
+     or not has_table_privilege('service_role', 'public.establishments', 'SELECT')
+     or not has_table_privilege('service_role', 'public.profiles', 'SELECT') then
+    raise exception 'Backend precisa de SELECT em employees, establishments e profiles.';
+  end if;
+
+  if has_table_privilege('service_role', 'public.employees', 'INSERT')
+     or has_table_privilege('service_role', 'public.employees', 'UPDATE')
+     or has_table_privilege('service_role', 'public.employees', 'DELETE')
+     or has_table_privilege('service_role', 'public.establishments', 'INSERT')
+     or has_table_privilege('service_role', 'public.establishments', 'UPDATE')
+     or has_table_privilege('service_role', 'public.establishments', 'DELETE')
+     or has_table_privilege('service_role', 'public.profiles', 'INSERT')
+     or has_table_privilege('service_role', 'public.profiles', 'UPDATE')
+     or has_table_privilege('service_role', 'public.profiles', 'DELETE') then
+    raise exception 'service_role deve ter somente leitura nos cadastros consultados pelo backend.';
+  end if;
+
   if has_table_privilege('service_role', 'public.time_marks', 'INSERT')
      or has_table_privilege('service_role', 'public.time_marks', 'UPDATE')
      or has_table_privilege('service_role', 'public.time_marks', 'DELETE')
