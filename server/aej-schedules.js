@@ -9,7 +9,7 @@ function assert(condition, message) {
 
 function validDay(value, label) {
   const day = String(value || '');
-  assert(/^\\d{4}-\\d{2}-\\d{2}$/.test(day), `${label} inválido.`);
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(day), `${label} inválido.`);
   const parsed = new Date(`${day}T00:00:00Z`);
   assert(Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day, `${label} inválido.`);
   return day;
@@ -35,7 +35,7 @@ function dayStart(day) {
 }
 
 function minuteOf(value) {
-  const match = /^(\\d{2}):(\\d{2})$/.exec(value);
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
   assert(match && Number(match[1]) < 24 && Number(match[2]) < 60, 'Horário contratual inválido.');
   return Number(match[1]) * 60 + Number(match[2]);
 }
@@ -76,7 +76,7 @@ export function prepareAejSchedules({ employees, history, marks, startDate, endD
     const id = String(employee.id || '');
     const linkId = String(employee.link_id || '');
     assert(id && !employeeIds.has(id), 'Identificador de empregado ausente ou duplicado.');
-    assert(/^\\d{1,9}$/.test(linkId), 'Identificador de vínculo AEJ inválido.');
+    assert(/^\d{1,9}$/.test(linkId), 'Identificador de vínculo AEJ inválido.');
     employeeIds.add(id);
     assert(!employeeByLink.has(linkId), 'Identificador de vínculo AEJ duplicado.');
     employeeByLink.set(linkId, employee);
