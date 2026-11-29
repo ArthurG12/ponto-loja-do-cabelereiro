@@ -174,6 +174,21 @@ export async function listAdminEmployees() {
   return { ok: true, employees: data || [] };
 }
 
+async function fetchAdminRows(buildQuery) {
+  const rows = [];
+  let offset = 0;
+  while (true) {
+    const { data, error } = await buildQuery().range(offset, offset + 999);
+    if (error) return { data: null, error };
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) return { data: rows, error: null };
+    offset += 1000;
+    if (rows.length >= 100000) {
+      return { data: null, error: { code: 'ADMIN_READ_LIMIT' } };
+    }
+  }
+}
+
 function validAdminRange(start, end) {
   const from = Date.parse(start);
   const to = Date.parse(end);
@@ -184,13 +199,13 @@ export async function listAdminPunchesBetween({ start, end }) {
   if (!configured || !supabase) return { ok: false, error: 'Backend REP-P indisponível.', punches: [] };
   if (!validAdminRange(start, end)) return { ok: false, error: 'Período de consulta inválido.', punches: [] };
   const [legacy, rep] = await Promise.all([
-    supabase.from('punches')
+    fetchAdminRows(() => supabase.from('punches')
       .select('id,employee_id,punch_type,recorded_at,source,voided_at,void_reason')
-      .gte('recorded_at', start).lt('recorded_at', end).order('recorded_at'),
-    supabase.from('time_marks')
+      .gte('recorded_at', start).lt('recorded_at', end).order('recorded_at')),
+    fetchAdminRows(() => supabase.from('time_marks')
       .select('id,employee_id,punch_type,recorded_at,source,nsr')
       .eq('establishment_id', establishmentId)
-      .gte('recorded_at', start).lt('recorded_at', end).order('recorded_at'),
+      .gte('recorded_at', start).lt('recorded_at', end).order('recorded_at')),
   ]);
   if (legacy.error || rep.error) {
     console.error('Falha ao consultar marcações administrativas REP-P:', legacy.error?.code || rep.error?.code || 'sem código');
@@ -206,12 +221,12 @@ export async function listAdminPunchesBetween({ start, end }) {
 export async function listAdminJustificationsBetween({ start, end }) {
   if (!configured || !supabase) return { ok: false, error: 'Backend REP-P indisponível.', justifications: [] };
   if (!validAdminRange(start, end)) return { ok: false, error: 'Período de consulta inválido.', justifications: [] };
-  const { data, error } = await supabase.from('justifications')
+  const { data, error } = await fetchAdminRows(() => supabase.from('justifications')
     .select('id,employee_id,category,starts_at,ends_at,notes,voided_at,voided_by,void_reason')
     .is('voided_at', null)
     .lte('starts_at', end)
     .gte('ends_at', start)
-    .order('starts_at');
+    .order('starts_at'));
   if (error) {
     console.error('Falha ao consultar justificativas administrativas REP-P:', error.code || 'sem código');
     return { ok: false, error: 'Não foi possível carregar os abonos do período.', justifications: [] };
