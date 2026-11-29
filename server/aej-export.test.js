@@ -4,6 +4,7 @@ import { buildAejFromSnapshot } from './aej-export.js';
 
 const env = {
   REP_COLLECTOR_TYPE: '02',
+  REP_COLLECTOR_ID: 'tablet-loja-01',
   REP_AEJ_REP_ID: '1',
   REP_AEJ_INPI_REGISTRATION: '51202612345678901',
   REP_AEJ_DEVELOPER_ID_TYPE: '2',
@@ -28,8 +29,8 @@ const snapshot = () => ({
     valid_from: '2026-01-01T00:00:00-03:00',
   }],
   marks: [
-    { id: 'm1', employee_id: 'employee-uuid', punch_type: 'entrada', recorded_at: '2026-11-02T11:00:15Z', source: 'tablet', collector_type: '02', nsr: 1 },
-    { id: 'm2', employee_id: 'employee-uuid', punch_type: 'saida', recorded_at: '2026-11-02T15:00:45Z', source: 'tablet', collector_type: '02', nsr: 2 },
+    { id: 'm1', employee_id: 'employee-uuid', punch_type: 'entrada', recorded_at: '2026-11-02T11:00:15Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 1 },
+    { id: 'm2', employee_id: 'employee-uuid', punch_type: 'saida', recorded_at: '2026-11-02T15:00:45Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 2 },
   ],
   startDate: '2026-11-02',
   endDate: '2026-11-02',
