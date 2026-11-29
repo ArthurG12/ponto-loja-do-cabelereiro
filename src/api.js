@@ -169,7 +169,7 @@ const remoteApi = {
     const { error } = await supabase.rpc('admin_save_establishment', {
       p_establishment_id: input.id,
       p_employer_id_type: input.employer_id_type,
-      p_employer_document: String(input.employer_document || '').replace(/\D/g, ''),
+      p_employer_document: input.employer_id_type === '1' ? String(input.employer_document || '').toUpperCase().replace(/[^A-Z0-9]/g, '') : String(input.employer_document || '').replace(/\D/g, ''),
       p_cno_caepf: String(input.cno_caepf || '').replace(/\D/g, '') || null,
       p_legal_name: input.legal_name,
       p_service_location: input.service_location,
