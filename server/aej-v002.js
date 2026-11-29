@@ -183,7 +183,7 @@ export function validateAejV002(input) {
   const actualCounts = Object.fromEntries(TYPES.map((type) => [type, 0]));
   const expectedFields = { '01': 10, '02': 4, '03': 4, '05': 9, '06': 3, '07': 6, '08': 7, '99': 9 };
   for (const line of lines.slice(0, -1)) {
-    if (line.includes('\\uFFFD')) errors.push('AEJ contém caractere inválido.');
+    if (line.includes('\uFFFD')) errors.push('AEJ contém caractere inválido.');
     const fields = line.split('|');
     const type = fields[0];
     if (!TYPES.includes(type)) {
@@ -197,7 +197,7 @@ export function validateAejV002(input) {
   const trailer = lines.at(-2)?.split('|') || [];
   if (trailer.length === 9 && trailer[0] === '99') {
     for (let index = 0; index < 8; index += 1) {
-      if (!/^\\d{1,9}$/.test(trailer[index + 1]) || Number(trailer[index + 1]) !== actualCounts[TYPES[index]]) {
+      if (!/^\d{1,9}$/.test(trailer[index + 1]) || Number(trailer[index + 1]) !== actualCounts[TYPES[index]]) {
         errors.push(`Contagem do registro ${TYPES[index]} diverge do trailer AEJ.`);
       }
     }
