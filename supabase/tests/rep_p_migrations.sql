@@ -518,6 +518,13 @@ begin
     raise exception 'Validação matemática de CPF falhou.';
   end if;
 
+  if not public.rep_is_valid_cnpj('12345678000195')
+     or not public.rep_is_valid_cnpj('12.ABC.345/01DE-35')
+     or public.rep_is_valid_cnpj('12ABC34501DE36')
+     or public.rep_is_valid_cnpj('12ABC34501DE3X') then
+    raise exception 'Validação matemática do CNPJ numérico/alfanumérico falhou.';
+  end if;
+
   if has_function_privilege('anon', 'public.append_rep_afd_event(uuid,text,jsonb,timestamptz,uuid)', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.append_rep_afd_event(uuid,text,jsonb,timestamptz,uuid)', 'EXECUTE')
      or has_function_privilege('anon', 'public.register_time_mark(uuid,text,public.punch_kind,uuid,text,text)', 'EXECUTE')
