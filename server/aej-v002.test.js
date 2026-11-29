@@ -24,11 +24,11 @@ const sample = () => ({
 test('serializes AEJ 002 as ISO-8859-1 with pipe fields, CRLF and marker', () => {
   const buffer = buildAejV002(sample());
   assert.equal(validateAejV002(buffer).ok, true);
-  const lines = buffer.toString('latin1').split('\\r\\n');
+  const lines = buffer.toString('latin1').split('\r\n');
   assert.equal(lines[0], '01|1|12345678000199|||Loja Teste|2026-11-01|2026-11-30|2026-11-30T10:15:00-0300|002');
   assert.equal(lines.at(-2), '99|1|1|1|1|2|0|1|1');
   assert.equal(lines.at(-1).length, 100);
-  assert.ok(buffer.includes(Buffer.from('\\r\\n', 'ascii')));
+  assert.ok(buffer.includes(Buffer.from('\r\n', 'ascii')));
 });
 
 test('rejects original punches without registered REP and missing first-entry schedule', () => {
