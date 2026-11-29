@@ -66,7 +66,7 @@ test('fails closed for odd marks, unknown source and missing INPI metadata', () 
   assert.throws(() => buildAejFromSnapshot(odd, env), /Quantidade de marcações incompleta/);
   const source = snapshot();
   source.marks[0].source = 'manual';
-  assert.throws(() => buildAejFromSnapshot(source, env), /Origem da marcação/);
+  assert.throws(() => buildAejFromSnapshot(source, env), /Origem ou estado offline/);
   const offline = snapshot();
   offline.marks[0].is_offline = true;
   assert.throws(() => buildAejFromSnapshot(offline, env), /estado offline/);
