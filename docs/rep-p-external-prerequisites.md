@@ -52,7 +52,7 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 
 - [ ] Teste ponta a ponta com contas Auth reais separadas de administrador e colaborador no staging, sem compartilhar senhas/tokens.
 - [ ] Teste de marcação online, idempotência, sequência NSR, bloqueio por PIN, acesso cruzado, justificativas e auditoria.
-- [x] Prévia estruturada administrativa do Espelho por empregado/dia, com jornada versionada, marcações, justificativas, minutos, saldo e lacunas; rota protegida e sem inventar marcações.
+- [x] Prévia estruturada administrativa do Espelho por empregado/dia, com jornada versionada, marcações, justificativas, minutos, saldo e lacunas; rota protegida e sem inventar marcações. Justificativas parciais ou coexistentes com marcações não são tratadas como abono integral nem geram saldo automático.
 - [ ] Emissão PDF final do Espelho e assinatura PAdES ICP-Brasil; teste do comprovante após cada marcação, acesso automático e extração pelo trabalhador por pelo menos 48 horas.
 - [ ] Testes AFD v004 e AEJ 002 com validador independente, assinatura destacada e contagens/registros conferidos.
 - [ ] Registro INPI do programa concluído.
