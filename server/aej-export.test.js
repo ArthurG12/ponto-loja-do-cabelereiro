@@ -63,7 +63,7 @@ test('fails closed when legacy punches or justifications need treatment', () => 
 test('fails closed for odd marks, unknown source and missing INPI metadata', () => {
   const odd = snapshot();
   odd.marks.pop();
-  assert.throws(() => buildAejFromSnapshot(odd, env), /número ímpar/);
+  assert.throws(() => buildAejFromSnapshot(odd, env), /Quantidade de marcações incompleta/);
   const source = snapshot();
   source.marks[0].source = 'manual';
   assert.throws(() => buildAejFromSnapshot(source, env), /Origem da marcação/);
