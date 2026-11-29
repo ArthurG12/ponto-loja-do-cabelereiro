@@ -52,6 +52,12 @@ O site público é o GitHub Pages: https://arthurg12.github.io/ponto-loja-do-cab
 
 Cada push na branch `main` gera o build e publica. O endereço do Supabase e a chave pública ficam em `.env.production`, porque essa chave é feita para ir no navegador. A chave `service_role` não entra no repositório.
 
+## Estado da adequação REP-P
+
+A branch `feat/rep-p-arp` é trabalho de adequação em andamento e **não está liberada para uso como REP-P**. A API AFD permanece bloqueada até a assinatura CAdES ICP-Brasil real e verificação independente. O serializador AEJ 002 foi implementado e testado isoladamente, mas a montagem PTRP/Espelho ainda depende de histórico contratual e tratamento auditável. Não usar o modo SQLite local como REP-P.
+
+Para executar os testes do leiaute AEJ: `npm run test:aej`. Para os demais testes: `npm run test:rep-p`, `npm run test:auth`, `npm run test:afd` e `npm run test:cades`.
+
 ## Integração REP-P em desenvolvimento
 
 A branch `feat/rep-p-arp` contém migrations aditivas para a ARP e uma API REP-P isolada do servidor legado SQLite. O processo dedicado é iniciado com `npm run start:rep-p` e executa apenas os endpoints REP-P; ele não importa, inicializa nem semeia o banco SQLite local. O frontend remoto exige `VITE_REP_API_URL` para listar colaboradores (`GET /api/rep-p/employees`), consultar marcações (`POST /api/rep-p/today`) e registrar novas marcações (`POST /api/rep-p/register`). **Se a URL do backend não estiver configurada ou o serviço estiver indisponível, a operação remota falha de forma fechada: não há fallback para as RPCs legadas de marcação.** O modo SQLite local continua separado e não deve ser tratado como REP-P.
