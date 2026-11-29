@@ -65,8 +65,18 @@ function effectiveSchedule(employeeId, day, history) {
   return entries.at(-1)?.schedule_code || null;
 }
 
-function dailyJustification(items, day) {
-  return items.find((item) => saoPauloDay(item.starts_at) <= day && saoPauloDay(item.ends_at) >= day) || null;
+function dailyJustifications(items, day) {
+  return items.filter((item) => saoPauloDay(item.starts_at) <= day && saoPauloDay(item.ends_at) >= day);
+}
+
+function coversWholeLocalDay(item, day) {
+  const start = Date.parse(item.starts_at);
+  const end = Date.parse(item.ends_at);
+  const dayStart = Date.parse(`${day}T00:00:00-03:00`);
+  const nextDay = new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  const nextDayStart = Date.parse(`${nextDay}T00:00:00-03:00`);
+  return Number.isFinite(start) && Number.isFinite(end)
+    && start <= dayStart && end >= nextDayStart && end > start;
 }
 
 /**
@@ -97,24 +107,33 @@ export function buildEspelhoPreview(input) {
       const mine = marks.filter((mark) => String(mark.employee_id) === String(employee.id)
         && saoPauloDay(mark.recorded_at) === day);
       const active = mine.filter((mark) => !mark.voided_at);
-      const justification = dailyJustification(justifications.filter((item) => String(item.employee_id) === String(employee.id)), day);
+      const dayExcuses = dailyJustifications(
+        justifications.filter((item) => String(item.employee_id) === String(employee.id)),
+        day,
+      );
+      const fullDayExcuses = dayExcuses.filter((item) => coversWholeLocalDay(item, day));
+      const fullyExcused = dayExcuses.length > 0 && fullDayExcuses.length === dayExcuses.length;
       const sequence = blocks.length === 2
         ? ['entrada', 'saida_intervalo', 'retorno_intervalo', 'saida']
         : blocks.length === 1 ? ['entrada', 'saida'] : [];
       const measured = minutesWorked(mine, sequence);
       const noMarks = active.length === 0;
-      const excused = Boolean(justification);
+      const excused = dayExcuses.length > 0;
       let status = 'completo';
       let balance = null;
-      let expectedForDay = excused ? 0 : expected;
+      let expectedForDay = fullyExcused ? 0 : expected;
       if (blocks.length === 0) {
         status = active.length ? 'fora_da_jornada' : 'folga';
         expectedForDay = 0;
-      } else if (noMarks && excused) {
+      } else if (noMarks && fullyExcused) {
         status = 'abonado';
         balance = 0;
+      } else if (noMarks && excused) {
+        status = 'justificativa_parcial';
       } else if (noMarks) {
         status = day < (input.today || new Date().toISOString().slice(0, 10)) ? 'sem_marcacoes' : 'previsto';
+      } else if (excused) {
+        status = 'marcacoes_com_justificativa';
       } else if (!measured.complete) {
         status = 'incompleto';
       } else {
@@ -131,11 +150,14 @@ export function buildEspelhoPreview(input) {
         balance_minutes: balance,
         late_minutes: late,
         status,
-        justification: justification ? {
-          category: justification.category,
-          label: EXCUSE_LABELS[justification.category] || justification.category,
-          notes: justification.notes || '',
-        } : null,
+        justifications: dayExcuses.map((item) => ({
+          category: item.category,
+          label: EXCUSE_LABELS[item.category] || item.category,
+          starts_at: item.starts_at,
+          ends_at: item.ends_at,
+          covers_whole_day: coversWholeLocalDay(item, day),
+          notes: item.notes || '',
+        })),
         marks: mine.map((mark) => ({
           at: mark.recorded_at,
           time: formatClock(mark.recorded_at),
