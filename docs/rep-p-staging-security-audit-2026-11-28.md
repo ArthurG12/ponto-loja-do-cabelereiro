@@ -77,3 +77,36 @@ CI no run 46199759363: jobs `build-and-syntax`, `postgres-migrations` e `signer-
 A branch tem testes automatizados para o contrato de autenticação e as migrations posteriores, mas o staging ainda está no estado 001–017. A auditoria encontrou privilégios de escrita de `service_role` em `rep_ledger` que serão restringidos pela migration 021, e configuração de proteção contra senhas vazadas desativada. A autorização real de sessões ainda não foi ensaiada com credenciais reais.
 
 Este documento não declara conformidade REP-P nem liberação para uso legal.
+
+
+## Revalidação pré-implantação — 28/11/2026, 21:04 BRT
+
+Nova consulta somente de leitura foi realizada antes de aplicar 018–027.
+
+### Estado do projeto e dados
+
+- Projeto continua `ACTIVE_HEALTHY`, PostgreSQL 17.12.
+- Histórico SQL confirmado diretamente em `supabase_migrations.schema_migrations`: 18 versões, terminando em `20261127190211 employee_afd_responsible_cpf` (migration 017). Nenhuma versão 018–027 consta no histórico.
+- Contagens atuais nas tabelas públicas REP-P:
+  - `profiles`: 1
+  - `establishments`: 1
+  - `rep_sequences`: 1
+  - `employees`, `punches`, `time_marks`, `rep_events`, `rep_ledger`, `justifications`, `punch_corrections`, `audit_log`: 0
+- As 11 tabelas públicas observadas estão com RLS habilitado.
+- A contagem acima não representa backup e não inclui objetos/usuários dos schemas gerenciados `auth` e `storage`.
+
+### Grants e Advisors revalidados
+
+- A role `service_role` ainda possui INSERT, UPDATE e DELETE em `public.rep_ledger`; migration 021 é necessária.
+- `anon` e `authenticated` não apresentam SELECT/INSERT/UPDATE/DELETE direto nas tabelas críticas listadas; aparecem privilégios de metadados como REFERENCES/TRIGGER/TRUNCATE em algumas tabelas, que devem ser avaliados separadamente e não equivalem a SELECT/DML comum.
+- Security Advisor: 1 INFO para RLS sem policy em `rep_ledger` (intencional), 6 WARN para funções `SECURITY DEFINER` executáveis por `authenticated` e 1 WARN porque leaked-password protection está desativada.
+- Performance Advisor: 8 FKs sem índice e 6 policies com initplan; migration 027 trata esses achados. Quatro índices continuam classificados como não utilizados; não foram removidos.
+- Health Advisor: nenhum aviso.
+
+### Backup e decisão de implantação
+
+O conector Supabase disponível nesta sessão não expõe operação para gerar, listar ou validar um backup restaurável. A consulta SQL de contagens não é backup e não substitui dump de schema/dados nem backup gerenciado. Portanto, **as migrations 018–027 não foram aplicadas**. A autorização do usuário foi recebida, mas a condição de backup verificável permanece pendente.
+
+Para projeto Free ou quando não houver backup lógico baixável no Dashboard, a documentação Supabase orienta gerar dump pelo CLI/pg_dump. A partir do CLI v3, comandos remotos precisam explicitar `--remote`; revisar a versão instalada com `supabase --version` e usar `supabase db dump --help` antes de executar. O dump padrão contém schema; dados e roles exigem opções específicas, e schemas gerenciados como Auth/Storage são excluídos do dump padrão. Guardar os artefatos fora do projeto e confirmar que podem ser lidos/restaurados antes da mudança.
+
+Até que um backup restaurável seja confirmado, não executar DDL no staging. Nenhuma migration, configuração Auth ou dado foi alterado nesta revalidação.
