@@ -141,7 +141,11 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
     const adminRoute = pathname.startsWith('/api/rep-p/admin/');
     const expectedMethod = employeeListRoute || afdRoute || adminRoute ? 'GET' : 'POST';
     if (req.method !== expectedMethod) {
-      send(res, 405, { ok: false, error: 'Método não permitido.' }, { allow: employeeListRoute || afdRoute ? 'GET, OPTIONS' : 'POST, OPTIONS' });
+      send(res, 405, { ok: false, error: 'Método não permitido.' }, { allow: employeeListRoute || afdRoute || adminRoute ? 'GET, OPTIONS' : 'POST, OPTIONS' });
+      return;
+    }
+    if (!readiness()) {
+      send(res, 503, { ok: false, error: 'Serviço REP-P não configurado ou evento de disponibilidade ainda não registrado.' }, corsHeaders);
       return;
     }
     if (adminRoute) {
@@ -205,10 +209,6 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
       return;
     }
 
-    if (!readiness()) {
-      send(res, 503, { ok: false, error: 'Serviço REP-P não configurado ou evento de disponibilidade ainda não registrado.' }, corsHeaders);
-      return;
-    }
     if (afdRoute) {
       const queryKeys = [...requestUrl.searchParams.keys()];
       const startValues = requestUrl.searchParams.getAll('start');
