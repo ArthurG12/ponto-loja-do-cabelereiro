@@ -30,7 +30,8 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 - [x] Campo opcional de matrícula eSocial (1–30 caracteres) no cadastro do vínculo, com auditoria e RPC restrita a authenticated/admin (migrations 034–035). [ ] Integrar a matrícula ao registro AEJ tipo 06 quando houver mais de um vínculo e validar com arquivo de referência.
 - [x] Adaptador AEJ para converter o histórico A/B em horários tipo 04 por dia útil/sábado e vincular a primeira entrada ao horário vigente no início do dia, sem inventar jornada dominical.
 - [x] Ponte de geração `buildAejV002WithSchedules`: combina o histórico versionado com o serializador AEJ estrito e falha fechado para histórico ausente, jornada dominical indefinida e códigos duplicados; testes de integração puros no CI.
-- [ ] Integrar a ponte a uma rota administrativa backend-only que busque empregados, histórico, marcações, justificativas e registros PTRP reais; completar regras configuráveis, jornadas noturnas/feriados e validar ponta a ponta com arquivos de referência.
+- [x] Criar rota administrativa backend-only de preparação AEJ, consultando empregados, histórico versionado, marcações, matrícula eSocial e estabelecimento no Supabase; identificador numérico de vínculo gerado por banco (migration 037).
+- [ ] Concluir classificação de justificativas/ausências/banco de horas e marcações legadas; completar regras configuráveis, jornadas noturnas/feriados e validar ponta a ponta com arquivos de referência. A rota permanece bloqueada para entrega até assinatura real.
 - [ ] Trilha formal de tratamento de marcações: manter, desconsiderar, incluir manualmente, motivo, autor, data/hora e relação com o original.
 - [ ] Classificação de fonte da marcação conforme AEJ 002 (O/I/P/X/T), sem reclassificar registros antigos automaticamente.
 - [ ] Eventos documentados de DSR, faltas não justificadas, banco de horas e folgas compensatórias, com minutos/direção do movimento quando aplicável.
@@ -63,9 +64,9 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 - Backend REP-P isolado, marcações originais imutáveis, NSR por estabelecimento, ledger AFD e trilha de eventos.
 - Serializador AFD v004 candidato, bloqueado antes de entrega.
 - Assinador Java CAdES com testes sintéticos e verificação OpenSSL no CI, sem certificado ICP-Brasil real provisionado.
-- Serializador estrito AEJ 002, adaptador de jornadas versionadas e ponte testada entre ambos; ainda não há rota de exportação AEJ backend-only alimentada por dados reais, nem integração PTRP completa e Espelho.
+- Serializador estrito AEJ 002, adaptador de jornadas versionadas, ponte e rota backend-only de preparação alimentada por dados reais; a rota não entrega arquivos sem assinatura, e bloqueia fontes legadas/justificativas não classificadas. Ainda faltam integração completa PTRP e Espelho.
 - Rotas administrativas backend-only e painel para cadastrar dados reais do empregador.
-- Migrations 001–036 aplicadas no projeto Supabase staging confirmado pelo titular.
+- Migrations 001–037 aplicadas no projeto Supabase staging confirmado pelo titular.
 
 ## Bloqueios de liberação
 
