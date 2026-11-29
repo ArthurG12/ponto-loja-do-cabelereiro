@@ -106,20 +106,19 @@ export function buildEspelhoPreview(input) {
       const excused = Boolean(justification);
       let status = 'completo';
       let balance = null;
-      let expectedForDay = expected;
+      let expectedForDay = excused ? 0 : expected;
       if (blocks.length === 0) {
         status = active.length ? 'fora_da_jornada' : 'folga';
         expectedForDay = 0;
       } else if (noMarks && excused) {
         status = 'abonado';
-        expectedForDay = 0;
         balance = 0;
       } else if (noMarks) {
         status = day < (input.today || new Date().toISOString().slice(0, 10)) ? 'sem_marcacoes' : 'previsto';
       } else if (!measured.complete) {
         status = 'incompleto';
       } else {
-        balance = measured.worked - expected;
+        balance = measured.worked - expectedForDay;
       }
       const firstEntry = active.find((mark) => mark.punch_type === 'entrada');
       const late = firstEntry && blocks.length ? Math.max(0, localMinute(firstEntry.recorded_at) - Number(blocks[0][0].slice(0, 2)) * 60 - Number(blocks[0][0].slice(3, 5))) : 0;
