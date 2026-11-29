@@ -76,10 +76,13 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
   const preparedMarks = [];
   for (const [key, dailyMarks] of grouped) {
     dailyMarks.sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at) || Number(a.nsr) - Number(b.nsr));
-    assert(dailyMarks.length % 2 === 0, `Jornada com número ímpar de marcações em ${key}; exportação AEJ bloqueada.`);
-    let expected = ['entrada', 'saida'];
-    if (dailyMarks.length >= 4) expected = ['entrada', 'saida_intervalo', 'retorno_intervalo', 'saida'];
-    assert(dailyMarks.length === 2 || dailyMarks.length === 4, `Quantidade de marcações diária não suportada em ${key}; exportação AEJ bloqueada.`);
+    const localDay = key.slice(key.indexOf(':') + 1);
+    const weekday = new Date(`${localDay}T12:00:00-03:00`).getUTCDay();
+    assert(weekday >= 1 && weekday <= 6, `Marcação em domingo sem jornada contratual suportada em ${key}; exportação AEJ bloqueada.`);
+    const expected = weekday === 6
+      ? ['entrada', 'saida']
+      : ['entrada', 'saida_intervalo', 'retorno_intervalo', 'saida'];
+    assert(dailyMarks.length === expected.length, `Quantidade de marcações incompleta para a jornada contratual em ${key}; exportação AEJ bloqueada.`);
     for (let index = 0; index < dailyMarks.length; index += 1) {
       const mark = dailyMarks[index];
       const semantic = expected[index % expected.length];
