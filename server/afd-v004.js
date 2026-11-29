@@ -33,7 +33,7 @@ function employerIdentifier(value, type, label) {
     return cnpj;
   }
   const cpf = String(value ?? '');
-  assert(/^\\d{11}$/.test(cpf), `${label} deve conter CPF válido com 11 dígitos.`);
+  assert(/^\d{11}$/.test(cpf), `${label} deve conter CPF com 11 dígitos.`);
   return cpf.padStart(14, '0');
 }
 
