@@ -47,7 +47,7 @@ test('builds an AEJ snapshot with stable link, eSocial and contractual schedule'
   assert.match(output, /05\\|1\\|2026-11-02T12:00:00-0300\\|1\\|S\\|001\\|O/);
   assert.match(output, /05\\|1\\|2026-11-02T13:00:00-0300\\|1\\|E\\|002\\|O/);
   assert.match(output, /05\\|1\\|2026-11-02T17:00:00-0300\\|1\\|S\\|002\\|O/);
-  assert.match(output, /06\\|1\\|MAT123/);
+  assert.doesNotMatch(output, /06\\|1\\|MAT123/);
   assert.match(output, /08\\|Ponto Fácil\\|0.1.0/);
 });
 
@@ -73,4 +73,28 @@ test('fails closed for odd marks, unknown source and missing INPI metadata', () 
   const noRegistration = { ...env };
   delete noRegistration.REP_AEJ_INPI_REGISTRATION;
   assert.throws(() => buildAejFromSnapshot(snapshot(), noRegistration), /REP_AEJ_INPI_REGISTRATION/);
+});
+
+
+test('emits eSocial registration only when the same CPF has multiple vínculos', () => {
+  const data = snapshot();
+  data.employees.push({
+    id: 'employee-uuid-2', aej_link_id: 2, cpf: '52998224725',
+    full_name: 'Pessoa Teste - segundo vínculo', esocial_registration: 'MAT456',
+  });
+  data.history.push({
+    employee_id: 'employee-uuid-2', schedule_code: 'A',
+    valid_from: '2026-01-01T00:00:00-03:00',
+  });
+  for (const mark of data.marks.slice(0, 4)) {
+    data.marks.push({
+      ...mark, id: `${mark.id}-2`, employee_id: 'employee-uuid-2',
+      nsr: Number(mark.nsr) + 10,
+    });
+  }
+  const output = buildAejFromSnapshot(data, env).toString('latin1');
+  assert.match(output, /06\\|1\\|MAT123/);
+  assert.match(output, /06\\|2\\|MAT456/);
+  data.employees[1].esocial_registration = '';
+  assert.throws(() => buildAejFromSnapshot(data, env), /Matrícula eSocial obrigatória/);
 });
