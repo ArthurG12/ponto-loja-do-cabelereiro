@@ -139,3 +139,19 @@ test('generic other justification does not automatically abate a full day', () =
   assert.equal(day.expected_minutes, 480);
   assert.equal(day.balance_minutes, null);
 });
+
+
+test('recognizes legacy 23:59 inclusive end as full-day abono', () => {
+  const data = input();
+  data.justifications = [{
+    employee_id: 'employee-1',
+    category: 'atestado',
+    starts_at: '2026-11-03T00:00:00-03:00',
+    ends_at: '2026-11-03T23:59:00-03:00',
+    notes: 'Registro legado de abono diário',
+  }];
+  const report = buildEspelhoPreview(data);
+  const day = report.employees[0].days[1];
+  assert.equal(day.status, 'abonado');
+  assert.equal(day.expected_minutes, 0);
+});
