@@ -146,7 +146,7 @@ export function buildEspelhoPreview(input) {
         status = 'abonado';
         balance = 0;
       } else if (noMarks && excused) {
-        status = 'justificativa_parcial';
+        status = 'justificativa_para_revisao';
       } else if (noMarks) {
         status = day < (input.today || new Date().toISOString().slice(0, 10)) ? 'sem_marcacoes' : 'previsto';
       } else if (excused) {
