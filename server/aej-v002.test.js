@@ -82,3 +82,10 @@ test('accepts the official alphanumeric CNPJ example in AEJ header', () => {
   const output = buildAejV002(data).toString('latin1');
   assert.ok(output.startsWith('01|1|12ABC34501DE35|'));
 });
+
+
+test('rejects invalid CPF check digits in AEJ employee links', () => {
+  const data = sample();
+  data.links[0].cpf = '12345678900';
+  assert.throws(() => buildAejV002(data), /CPF do empregado deve conter CPF válido/);
+});
