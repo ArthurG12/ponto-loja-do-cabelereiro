@@ -22,7 +22,7 @@ Ainda fora deste pacote:
 - Publicar num endereço da internet e configurar o domínio.
 - Exportação nativa `.xlsx` (o CSV já abre no Excel).
 - Arquivo do atestado dentro do sistema: a observação fica no ponto e o documento continua guardado na loja.
-- Homologação legal de registrador eletrônico de ponto. Isto é controle interno.
+- Conclusão da adequação REP-P: o trabalho técnico está na branch `feat/rep-p-arp`, mas ainda há requisitos normativos, assinatura ICP-Brasil e validações externas pendentes. O modo SQLite local é somente controle interno.
 
 ## Pré-requisitos
 
