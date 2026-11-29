@@ -5,7 +5,7 @@ function assert(ok, message) { if (!ok) throw new Error(message); }
 function clean(value, label, max, { required = false } = {}) {
   const text = value == null ? '' : String(value);
   assert(!required || text.trim().length > 0, `${label} obrigatório no AEJ.`);
-  assert(!/[|\\r\\n]/.test(text), `${label} contém delimitador ou quebra de linha.`);
+  assert(!/[|\r\n]/.test(text), `${label} contém delimitador ou quebra de linha.`);
   assert([...text].every((char) => char.codePointAt(0) <= 255), `${label} contém caractere fora de ISO-8859-1.`);
   assert(Buffer.byteLength(text, 'latin1') <= max, `${label} excede ${max} caracteres.`);
   return text;
@@ -13,31 +13,31 @@ function clean(value, label, max, { required = false } = {}) {
 function digits(value, label, lengths, { required = false } = {}) {
   const text = value == null ? '' : String(value);
   assert(!required || text.length > 0, `${label} obrigatório no AEJ.`);
-  assert(/^\\d*$/.test(text), `${label} deve conter somente dígitos.`);
+  assert(/^\d*$/.test(text), `${label} deve conter somente dígitos.`);
   assert(!text || lengths.includes(text.length), `${label} deve conter ${lengths.join(' ou ')} dígitos.`);
   return text;
 }
 function date(value, label) {
   const text = String(value || '');
-  assert(/^\\d{4}-\\d{2}-\\d{2}$/.test(text), `${label} inválida.`);
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(text), `${label} inválida.`);
   const parsed = new Date(`${text}T00:00:00Z`);
   assert(Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text, `${label} inválida.`);
   return text;
 }
 function dh(value, label) {
   const text = String(value || '');
-  assert(/^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:00[+-](?:0\\d|1[0-4])[0-5]\\d$/.test(text), `${label} deve estar no formato DH oficial com segundos 00 e offset.`);
+  assert(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:00[+-](?:0\d|1[0-4])[0-5]\d$/.test(text), `${label} deve estar no formato DH oficial com segundos 00 e offset.`);
   date(text.slice(0, 10), label);
   return text;
 }
 function hour(value, label) {
   const text = String(value || '');
-  assert(/^([01]\\d|2[0-3])[0-5]\\d$/.test(text), `${label} deve estar em hhmm.`);
+  assert(/^([01]\d|2[0-3])[0-5]\d$/.test(text), `${label} deve estar em hhmm.`);
   return text;
 }
 function numericId(value, label) {
   const text = String(value ?? '');
-  assert(/^\\d{1,9}$/.test(text), `${label} deve conter de 1 a 9 dígitos.`);
+  assert(/^\d{1,9}$/.test(text), `${label} deve conter de 1 a 9 dígitos.`);
   return text;
 }
 function row(type, fields) { return [type, ...fields].join('|'); }
@@ -110,7 +110,7 @@ export function buildAejV002(input) {
     const type = String(mark.type || '');
     assert(['E', 'S', 'D'].includes(type), 'Tipo de marcação inválido.');
     const sequence = String(mark.sequence ?? '');
-    assert(/^\\d{1,3}$/.test(sequence) && Number(sequence) >= 1, 'Sequência do par de marcação inválida.');
+    assert(/^\d{1,3}$/.test(sequence) && Number(sequence) >= 1, 'Sequência do par de marcação inválida.');
     const source = String(mark.source || '');
     assert(['O', 'I', 'P', 'X', 'T'].includes(source), 'Fonte da marcação inválida.');
     if (source === 'O') {
@@ -139,7 +139,7 @@ export function buildAejV002(input) {
     const minutes = absence.minutes == null ? '' : String(absence.minutes);
     const movement = absence.movement == null ? '' : String(absence.movement);
     if (kind === '3') {
-      assert(/^\\d{1,12}$/.test(minutes), 'Movimento de banco de horas exige quantidade de minutos.');
+      assert(/^\d{1,12}$/.test(minutes), 'Movimento de banco de horas exige quantidade de minutos.');
       assert(['1', '2'].includes(movement), 'Movimento de banco de horas exige tipo 1 (crédito) ou 2 (compensação).');
     } else {
       assert(!minutes && !movement, 'Minutos e tipo de movimento só são permitidos para banco de horas.');
@@ -163,7 +163,7 @@ export function buildAejV002(input) {
   const trailer = ['99', ...TYPES.slice(0, 8).map((type) => String(counts[type]))];
   add('99', trailer.slice(1));
   lines.push(SIGNATURE_MARKER.padEnd(100, ' '));
-  const output = Buffer.from(lines.join('\\r\\n') + '\\r\\n', 'latin1');
+  const output = Buffer.from(lines.join('\r\n') + '\r\n', 'latin1');
   validateAejV002(output);
   return output;
 }
@@ -172,15 +172,15 @@ export function validateAejV002(input) {
   const buffer = Buffer.isBuffer(input) ? input : Buffer.from(input);
   const errors = [];
   const content = buffer.toString('latin1');
-  if (!content.endsWith('\\r\\n')) errors.push('AEJ deve terminar em CRLF.');
-  if (content.includes('\\n') && /(^|[^\\r])\\n/.test(content)) errors.push('AEJ contém quebra LF sem CR.');
-  const lines = content.split('\\r\\n');
+  if (!content.endsWith('\r\n')) errors.push('AEJ deve terminar em CRLF.');
+  if (content.includes('\n') && /(^|[^\r])\n/.test(content)) errors.push('AEJ contém quebra LF sem CR.');
+  const lines = content.split('\r\n');
   if (lines.at(-1) === '') lines.pop();
   if (lines.some((line) => !line.length)) errors.push('AEJ contém linha em branco.');
   if (lines.length < 4 || lines[0]?.split('|')[0] !== '01' || lines.at(-2)?.split('|')[0] !== '99') errors.push('Estrutura de cabeçalho/trailer AEJ inválida.');
   if (lines.at(-1)?.length !== 100 || !lines.at(-1)?.startsWith(SIGNATURE_MARKER)) errors.push('Marcador de assinatura AEJ inválido.');
   for (const line of lines.slice(0, -1)) {
-    if (line.includes('\\uFFFD')) errors.push('AEJ contém caractere inválido.');
+    if (line.includes('\uFFFD')) errors.push('AEJ contém caractere inválido.');
     const type = line.split('|')[0];
     if (!TYPES.includes(type)) errors.push(`Tipo de registro AEJ inválido: ${type}.`);
   }
