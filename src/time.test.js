@@ -43,6 +43,7 @@ test('does not calculate balance when marks coexist with a justification', () =>
   assert.equal(row.worked, 480);
   assert.equal(row.expected, 0);
   assert.equal(row.balance, null);
+  assert.equal(report.totals.reviewRequired, 1);
 });
 
 test('monthly apuration retains every overlapping justification instead of picking one', () => {
