@@ -63,7 +63,7 @@ Entretanto, `supabase/schema.sql` **não é** uma migration chamada `bootstrap_p
 
 ## Verificações executadas
 
-- Consulta read-only ao catálogo remoto: 31 registros, PostgreSQL 17.12, database `postgres`, role da sessão `postgres`.
+- Consulta read-only ao catálogo remoto: 32 registros, PostgreSQL 17.12, database `postgres`, role da sessão `postgres`.
 - Árvore Git da branch: exatamente 31 arquivos em `supabase/migrations/`; nenhum arquivo local de bootstrap.
 - Árvore Git de `main`: contém `supabase/schema.sql`, sem pasta local de migrations.
 - CI do commit `bd548e87a9e32f24186e1a9057469721ffed5a54`: concluída com sucesso nos jobs `postgres-migrations`, `build-and-syntax` e `signer-java`.
@@ -80,7 +80,7 @@ Entretanto, `supabase/schema.sql` **não é** uma migration chamada `bootstrap_p
 
 ## Comandos proibidos até concluir a reconciliação
 
-Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQLs 001–030. Não criar linhas artificiais no histórico. O fato de o banco conter objetos esperados ou de a CI passar não comprova que os arquivos locais correspondam ao SQL aplicado.
+Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQLs 001–031. Não criar linhas artificiais no histórico. O fato de o banco conter objetos esperados ou de a CI passar não comprova que os arquivos locais correspondam ao SQL aplicado.
 
 ## Segurança e estado do trabalho
 
