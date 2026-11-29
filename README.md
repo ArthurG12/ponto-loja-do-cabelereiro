@@ -57,9 +57,9 @@ Cada push na branch `main` gera o build e publica. O endereço do Supabase e a c
 Checklist detalhado de dependências externas, certificado, identidade legal, jornada, HLB e validação: [docs/rep-p-external-prerequisites.md](docs/rep-p-external-prerequisites.md).
 
 
-A branch `feat/rep-p-arp` é trabalho de adequação em andamento e **não está liberada para uso como REP-P**. A API AFD permanece bloqueada até a assinatura CAdES ICP-Brasil real e verificação independente. O serializador AEJ 002 foi implementado e testado isoladamente, mas a montagem PTRP/Espelho ainda depende de histórico contratual e tratamento auditável. Não usar o modo SQLite local como REP-P.
+A branch `feat/rep-p-arp` é trabalho de adequação em andamento e **não está liberada para uso como REP-P**. A API AFD e a nova rota AEJ permanecem bloqueadas até assinatura CAdES ICP-Brasil real e verificação independente. A preparação AEJ agora carrega dados do Supabase, histórico de jornada e matrícula eSocial, mas falha fechado diante de marcações legadas, justificativas ainda não classificadas ou metadados legais ausentes. Não usar o modo SQLite local como REP-P.
 
-Para executar os testes do leiaute AEJ: `npm run test:aej`. Para os demais testes: `npm run test:rep-p`, `npm run test:auth`, `npm run test:afd`, `npm run test:cnpj` e `npm run test:cades`.
+Para executar os testes AEJ: `npm run test:aej`, `npm run test:aej-schedules`, `npm run test:aej-build` e `npm run test:aej-export`. Para os demais testes: `npm run test:rep-p`, `npm run test:auth`, `npm run test:afd`, `npm run test:cnpj` e `npm run test:cades`.
 
 ## Integração REP-P em desenvolvimento
 
@@ -132,3 +132,11 @@ O módulo `server/cades-signer-client.js` implementa o contrato HTTPS para um as
 **Limite deliberado:** este módulo valida o contrato/atestado retornado pelo serviço, mas não implementa CMS/CAdES nem substitui verificação criptográfica independente. A revisão do Demoiselle Signer 4.6.2 identificou que seu `PolicyValidator` interpreta a LPA e verifica período, `nextUpdate` e revogação da política, mas não comprova a assinatura CMS da própria LPA nem a integridade do DER contra essa assinatura; o serviço Java deverá fazer essas verificações separadamente. O serviço Java está construído e possui testes automatizados (incluindo verificação CMS independente com OpenSSL), mas ainda não foi testado com LPA/PA e certificado reais. O cliente não está conectado à rota pública AFD; configurar variáveis não libera exportação. Não inserir token, certificado ou chave no repositório.
 
 **Ressalva operacional adicional do Demoiselle 4.6.2:** as notas de versão informam que a validação do hash da política no `CAdESChecker` fica desabilitada por padrão por compatibilidade. O serviço Java atual recalcula e confere os hashes provisionados do DER e do PKCS#7 da LPA, valida a assinatura CMS da LPA e aplica a cadeia/revogação; a validação real desses artefatos continua pendente. A versão também carrega automaticamente as cadeias disponíveis no classpath, inclusive homologação; o pacote de produção não pode incluir dependências `chain-icp-brasil-homolog` ou `chain-iti-homolog`. Esses controles foram adicionados à arquitetura em `docs/rep-p-cades-signing-architecture.md`. A documentação também registra as fontes oficiais de LPA e cadeia ICP-Brasil e a ordem de confiança: trust anchor aprovado fora do repositório, validação CMS da LPA, conferência de hashes, cadeia/revogação e só então interpretação do ASN.1.
+
+### Exportação AEJ em desenvolvimento
+
+A rota administrativa `GET /api/rep-p/aej?start=AAAA-MM-DD&end=AAAA-MM-DD` exige Bearer token de administrador e limita o período a 31 dias. O backend consulta somente dados do estabelecimento configurado, resolve os vínculos por `employees.aej_link_id` (ID numérico estável gerado pelo banco), carrega o histórico de jornadas versionado e a matrícula eSocial. A rota prepara o arquivo em memória, mas sempre responde 503 até existir assinatura CAdES detached real e verificação independente.
+
+A preparação bloqueia exportação quando encontra marcações legadas ou justificativas no período, sequências diárias ímpares ou não suportadas, fonte/coletor divergente, horário sem histórico ou configuração legal incompleta. Não converte justificativas automaticamente em ausências ou banco de horas.
+
+Configure no ambiente privado, somente após confirmação documental: `REP_AEJ_REP_ID`, `REP_AEJ_INPI_REGISTRATION`, `REP_AEJ_PTRP_NAME`, `REP_AEJ_PTRP_VERSION`, `REP_AEJ_DEVELOPER_ID_TYPE`, `REP_AEJ_DEVELOPER_DOCUMENT`, `REP_AEJ_DEVELOPER_NAME`, `REP_AEJ_DEVELOPER_EMAIL`; CAEPF e CNO somente quando aplicáveis (`REP_AEJ_CAEPF`, `REP_AEJ_CNO`). Nunca use dados de exemplo em produção.
