@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildAejFromSnapshot } from './aej-export.js';
+
+const env = {
+  REP_COLLECTOR_TYPE: '02',
+  REP_AEJ_REP_ID: '1',
+  REP_AEJ_INPI_REGISTRATION: '51202612345678901',
+  REP_AEJ_DEVELOPER_ID_TYPE: '2',
+  REP_AEJ_DEVELOPER_DOCUMENT: '52998224725',
+  REP_AEJ_DEVELOPER_NAME: 'Desenvolvedor Teste',
+  REP_AEJ_DEVELOPER_EMAIL: 'dev@example.com',
+  REP_AEJ_PTRP_NAME: 'Ponto Fácil',
+  REP_AEJ_PTRP_VERSION: '0.1.0',
+};
+
+const snapshot = () => ({
+  establishment: {
+    active: true, timezone: 'America/Sao_Paulo', employer_id_type: '1',
+    employer_document: '12ABC34501DE35', legal_name: 'Loja Teste',
+  },
+  employees: [{
+    id: 'employee-uuid', aej_link_id: 1, cpf: '52998224725',
+    full_name: 'Pessoa Teste', esocial_registration: 'MAT123',
+  }],
+  history: [{
+    employee_id: 'employee-uuid', schedule_code: 'A',
+    valid_from: '2026-01-01T00:00:00-03:00',
+  }],
+  marks: [
+    { id: 'm1', employee_id: 'employee-uuid', punch_type: 'entrada', recorded_at: '2026-11-02T11:00:15Z', source: 'tablet', collector_type: '02', nsr: 1 },
+    { id: 'm2', employee_id: 'employee-uuid', punch_type: 'saida', recorded_at: '2026-11-02T15:00:45Z', source: 'tablet', collector_type: '02', nsr: 2 },
+  ],
+  startDate: '2026-11-02',
+  endDate: '2026-11-02',
+  generatedAt: new Date('2026-11-02T18:15:42Z'),
+});
+
+test('builds an AEJ snapshot with stable link, eSocial and contractual schedule', () => {
+  const output = buildAejFromSnapshot(snapshot(), env).toString('latin1');
+  assert.match(output, /03\\|1\\|52998224725\\|Pessoa Teste/);
+  assert.match(output, /04\\|A-SEG-SEX\\|480/);
+  assert.match(output, /05\\|1\\|2026-11-02T08:00:00-0300\\|1\\|E\\|001\\|O\\|A-SEG-SEX/);
+  assert.match(output, /05\\|1\\|2026-11-02T12:00:00-0300\\|1\\|S\\|001\\|O/);
+  assert.match(output, /06\\|1\\|MAT123/);
+  assert.match(output, /08\\|Ponto Fácil\\|0.1.0/);
+});
+
+test('fails closed when legacy punches or justifications need treatment', () => {
+  const legacy = snapshot();
+  legacy.legacyPunches = [{ id: 'legacy' }];
+  assert.throws(() => buildAejFromSnapshot(legacy, env), /marcações legadas/);
+  const justification = snapshot();
+  justification.justifications = [{ id: 'justification' }];
+  assert.throws(() => buildAejFromSnapshot(justification, env), /justificativas/);
+});
+
+test('fails closed for odd marks, unknown source and missing INPI metadata', () => {
+  const odd = snapshot();
+  odd.marks.pop();
+  assert.throws(() => buildAejFromSnapshot(odd, env), /número ímpar/);
+  const source = snapshot();
+  source.marks[0].source = 'manual';
+  assert.throws(() => buildAejFromSnapshot(source, env), /Origem da marcação/);
+  const noRegistration = { ...env };
+  delete noRegistration.REP_AEJ_INPI_REGISTRATION;
+  assert.throws(() => buildAejFromSnapshot(snapshot(), noRegistration), /REP_AEJ_INPI_REGISTRATION/);
+});
