@@ -20,7 +20,7 @@ function digits(value, label, lengths, { required = false } = {}) {
 }
 function isValidCpf(value) {
   const cpf = String(value ?? '');
-  if (!/^\\d{11}$/.test(cpf) || /^(\\d)\\1{10}$/.test(cpf)) return false;
+  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
   const digit = (length) => {
     let sum = 0;
     for (let index = 0; index < length; index += 1) sum += Number(cpf[index]) * (length + 1 - index);
