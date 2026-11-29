@@ -98,3 +98,27 @@ test('fails closed when effective schedule history conflicts at the same instant
   });
   assert.throws(() => buildEspelhoPreview(data), /Histórico contratual conflitante/);
 });
+
+
+test('keeps contractual expectation when marks coexist with a full-day justification', () => {
+  const data = input();
+  data.justifications = [{
+    employee_id: 'employee-1',
+    category: 'atestado',
+    starts_at: '2026-11-03T00:00:00-03:00',
+    ends_at: '2026-11-04T00:00:00-03:00',
+    notes: 'Dia integral',
+  }];
+  data.marks.push(
+    { employee_id: 'employee-1', punch_type: 'entrada', recorded_at: '2026-11-03T11:00:00Z', source: 'tablet' },
+    { employee_id: 'employee-1', punch_type: 'saida_intervalo', recorded_at: '2026-11-03T15:00:00Z', source: 'tablet' },
+    { employee_id: 'employee-1', punch_type: 'retorno_intervalo', recorded_at: '2026-11-03T16:00:00Z', source: 'tablet' },
+    { employee_id: 'employee-1', punch_type: 'saida', recorded_at: '2026-11-03T20:00:00Z', source: 'tablet' },
+  );
+  const report = buildEspelhoPreview(data);
+  const day = report.employees[0].days[1];
+  assert.equal(day.status, 'marcacoes_com_justificativa');
+  assert.equal(day.expected_minutes, 480);
+  assert.equal(day.worked_minutes, 480);
+  assert.equal(day.balance_minutes, null);
+});
