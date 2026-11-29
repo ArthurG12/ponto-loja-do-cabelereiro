@@ -310,7 +310,7 @@ export function apurate(employee, punches, justifications, month, today) {
     if (row) rows.push(row);
   }
   const totals = {
-    expected: 0, worked: 0, balance: 0, overtime: 0, deficit: 0, lateDays: 0, lateMinutes: 0, incomplete: 0, missing: 0,
+    expected: 0, worked: 0, balance: 0, overtime: 0, deficit: 0, lateDays: 0, lateMinutes: 0, incomplete: 0, missing: 0, reviewRequired: 0,
   };
   for (const row of rows) {
     if (row.late > 0) {
@@ -319,6 +319,7 @@ export function apurate(employee, punches, justifications, month, today) {
     }
     if (row.incomplete) totals.incomplete += 1;
     if (row.missing) totals.missing += 1;
+    if (row.excused && row.balance == null) totals.reviewRequired += 1;
     if (row.balance == null) continue;
     totals.expected += row.expected;
     totals.worked += row.worked;
