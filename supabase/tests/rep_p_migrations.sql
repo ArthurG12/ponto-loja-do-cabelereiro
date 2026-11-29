@@ -579,5 +579,44 @@ begin
      or has_table_privilege('service_role', 'public.justifications', 'DELETE') then
     raise exception 'Grants read-only do backend administrativo estão incorretos.';
   end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'employees'
+      and column_name = 'esocial_registration' and data_type = 'text'
+  ) then
+    raise exception 'Campo de matrícula eSocial não foi criado.';
+  end if;
+
+  if not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'employee_schedule_history'
+      and c.relrowsecurity
+  ) then
+    raise exception 'Histórico de jornada deve existir com RLS habilitado.';
+  end if;
+
+  if not has_table_privilege('service_role', 'public.employee_schedule_history', 'SELECT')
+     or has_table_privilege('service_role', 'public.employee_schedule_history', 'INSERT')
+     or has_table_privilege('service_role', 'public.employee_schedule_history', 'UPDATE')
+     or has_table_privilege('service_role', 'public.employee_schedule_history', 'DELETE')
+     or has_table_privilege('authenticated', 'public.employee_schedule_history', 'SELECT')
+     or has_table_privilege('anon', 'public.employee_schedule_history', 'SELECT') then
+    raise exception 'Permissões do histórico de jornada devem ser backend-only e read-only.';
+  end if;
+
+  if not has_function_privilege('service_role', 'public.get_employee_schedule_history(uuid[],timestamptz,timestamptz)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.get_employee_schedule_history(uuid[],timestamptz,timestamptz)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.get_employee_schedule_history(uuid[],timestamptz,timestamptz)', 'EXECUTE') then
+    raise exception 'Consulta do histórico de jornada deve ser exclusiva do backend.';
+  end if;
+
+  if has_function_privilege('authenticated', 'public.admin_save_employee(uuid,text,text,text,boolean,text)', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'public.admin_save_employee(uuid,text,text,text,boolean,text,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.admin_save_employee(uuid,text,text,text,boolean,text,text)', 'EXECUTE')
+     or has_function_privilege('public', 'public.admin_save_employee(uuid,text,text,text,boolean,text,text)', 'EXECUTE') then
+    raise exception 'Permissões da RPC de matrícula eSocial estão incorretas.';
+  end if;
 end;
 $$;
