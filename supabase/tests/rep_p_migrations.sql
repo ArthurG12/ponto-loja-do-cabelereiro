@@ -590,6 +590,19 @@ begin
   end if;
 
   if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'employees'
+      and column_name = 'aej_link_id' and data_type = 'bigint'
+      and is_identity = 'YES' and identity_generation = 'ALWAYS'
+  ) or not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.employees'::regclass
+      and conname = 'employees_aej_link_id_unique' and contype = 'u'
+  ) then
+    raise exception 'Identificador AEJ deve ser identity bigint e único por vínculo.';
+  end if;
+
+  if not exists (
     select 1 from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relname = 'employee_schedule_history'
