@@ -163,3 +163,25 @@ test('AFD admin route validates the ledger but never releases an unsigned file',
     actorId: 'admin-id',
   });
 });
+
+
+test('AFD export rejects duplicate and unexpected query parameters before authentication', async () => {
+  let authorizationCalls = 0;
+  await withTestServer({
+    readiness: () => true,
+    authenticateAdmin: async () => { authorizationCalls += 1; return { ok: true, userId: 'admin-id' }; },
+    prepareAfd: async () => ({ buffer: Buffer.from('x') }),
+  }, async (url) => {
+    for (const query of [
+      '?start=2026-11-01&start=2026-11-02&end=2026-11-30',
+      '?start=2026-11-01&end=2026-11-30&establishment_id=other',
+      '?start=2026-11-01',
+    ]) {
+      const response = await fetch(`${url}/api/rep-p/afd${query}`, {
+        headers: { authorization: 'Bearer admin-token' },
+      });
+      assert.equal(response.status, 400);
+    }
+  });
+  assert.equal(authorizationCalls, 0);
+});
