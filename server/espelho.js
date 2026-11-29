@@ -60,9 +60,15 @@ function effectiveSchedule(employeeId, day, history) {
   const dayStart = Date.parse(`${day}T00:00:00-03:00`);
   const entries = history
     .filter((item) => String(item.employee_id) === String(employeeId))
-    .filter((item) => Date.parse(item.valid_from) <= dayStart)
-    .sort((a, b) => Date.parse(a.valid_from) - Date.parse(b.valid_from));
-  return entries.at(-1)?.schedule_code || null;
+    .map((item) => ({ ...item, effectiveAt: Date.parse(item.valid_from) }))
+    .filter((item) => Number.isFinite(item.effectiveAt) && item.effectiveAt <= dayStart)
+    .sort((a, b) => a.effectiveAt - b.effectiveAt);
+  if (!entries.length) return null;
+  const latestAt = entries.at(-1).effectiveAt;
+  const latest = entries.filter((item) => item.effectiveAt === latestAt);
+  const codes = new Set(latest.map((item) => item.schedule_code));
+  assert(codes.size === 1, `Histórico contratual conflitante para empregado ${employeeId} em ${day}.`);
+  return latest[0].schedule_code || null;
 }
 
 function localDayBounds(day) {
