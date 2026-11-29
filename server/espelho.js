@@ -47,9 +47,11 @@ function minutesWorked(marks, expectedTypes) {
     && ordered.every((mark, index) => mark.punch_type === expectedTypes[index]);
   let total = 0;
   for (let index = 0; index + 1 < ordered.length; index += 2) {
-    const start = new Date(ordered[index].recorded_at).getTime();
-    const end = new Date(ordered[index + 1].recorded_at).getTime();
-    if (end > start) total += Math.round((end - start) / 60000);
+    const start = localMinute(ordered[index].recorded_at);
+    const end = localMinute(ordered[index + 1].recorded_at);
+    let duration = end - start;
+    if (duration <= 0) duration += 1440;
+    total += duration;
   }
   return { worked: total, complete: correctSequence, ordered };
 }
