@@ -12,6 +12,7 @@ function configured() {
   return Boolean(
     /^https:\/\//.test(process.env.SUPABASE_URL || '')
     && (process.env.SUPABASE_SERVICE_ROLE_KEY || '').length >= 20
+    && (process.env.SUPABASE_ANON_KEY || '').length >= 20
     && (process.env.REP_COLLECTOR_ID || '').trim().length >= 3
     && ['01', '02', '03', '04', '05'].includes(process.env.REP_COLLECTOR_TYPE || '')
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(process.env.REP_ESTABLISHMENT_ID || '')
