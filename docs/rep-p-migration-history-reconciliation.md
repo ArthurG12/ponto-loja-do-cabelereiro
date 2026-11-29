@@ -85,3 +85,36 @@ Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQ
 - Backup prévio foi exportado para schema público, dados públicos e roles; restauração ainda não foi testada e schemas gerenciados não estão incluídos.
 - Nenhuma alteração de banco, produção, merge ou deploy foi feita nesta etapa.
 - PR #1 permanece Draft e não mesclado.
+
+
+## Auditoria adicional de permissões do backend — 29/11/2026
+
+A inspeção read-only do catálogo e a consulta `has_table_privilege` identificaram que o papel `service_role` não possuía `SELECT` em `employees`, `establishments` e `profiles` no projeto conectado. Isso conflita diretamente com os acessos implementados em `server/rep-p.js`:
+
+- `listActiveRepEmployees()` consulta `employees`;
+- `authenticateRepAdmin()` consulta `profiles.role` após validar o token com Supabase Auth;
+- `prepareRepAfdExport()` consulta metadados de `establishments`.
+
+O mesmo catálogo confirmou `SELECT` para `service_role` em `rep_ledger` e `rep_events`, mas não nas três tabelas cadastrais acima. Também confirmou ausência de INSERT/UPDATE/DELETE do papel `service_role` nas tabelas REP-P consultadas.
+
+A migration `202611280022_rep_events_readonly_api.sql` revoga DML de `service_role` em `employees` e `establishments`, sem conceder explicitamente `SELECT`. Não havia concessão explícita equivalente para `profiles`. RLS bypass de `service_role` não substitui privilégios SQL de tabela; por isso as consultas PostgREST podem falhar mesmo com a chave de backend.
+
+### Correção preparada na branch (não aplicada ao projeto conectado)
+
+Foi criada `supabase/migrations/20261129013000_backend_readonly_select_grants.sql`, que concede somente `SELECT` a `service_role` em `employees`, `establishments` e `profiles`, e revoga explicitamente INSERT/UPDATE/DELETE nessas mesmas tabelas.
+
+O teste `supabase/tests/rep_p_migrations.sql` agora exige as três concessões de leitura e verifica a ausência de DML direto. O workflow foi corrigido para incluir também a migration 028, que anteriormente não constava no loop de migrations do CI, e a nova migration 029.
+
+**Importante:** a migration 029 ainda não foi aplicada no Supabase. O projeto continua identificado pelo CLI como `production`; a aplicação permanece bloqueada até confirmar se esse projeto é o staging autorizado ou produção efetiva. Nenhuma escrita foi realizada durante esta auditoria.
+
+### Estado de dados observado (somente contagens)
+
+- `employees`: 0
+- `profiles`: 1
+- `establishments`: 1
+- `rep_sequences`: 1
+- `time_marks`: 0
+- `rep_events`: 0
+- `rep_ledger`: 0
+
+Essas contagens são apenas o estado no instante da consulta e não constituem evidência de restauração testada ou prontidão operacional.
