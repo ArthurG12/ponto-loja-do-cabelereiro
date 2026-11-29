@@ -261,4 +261,4 @@ A Receita Federal passou a emitir CNPJs alfanuméricos em julho de 2026. O cadas
 - Testes AFD/AEJ: cobertura de CNPJ alfanumérico no cabeçalho e evento de empregador.
 - Referências: [Receita Federal — CNPJ Alfanumérico](https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/cnpj-alfanumerico), [Manual oficial do cálculo do DV](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/documentos-tecnicos/cnpj/manual-dv-cnpj.pdf/%40%40download/file), [Ministério da Fazenda — primeiro CNPJ alfanumérico](https://www.gov.br/fazenda/pt-br/assuntos/noticias/2026/julho/receita-federal-gera-o-primeiro-cnpj-em-formato-alfanumerico).
 
-A migration 031 ainda precisa ser aplicada e verificada no staging após a aprovação da CI; não aplicar em produção.
+A migration 031 foi aplicada no Supabase staging e verificada com os vetores oficiais e privilégios read-only; não aplicar em produção.
