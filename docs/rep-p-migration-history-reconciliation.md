@@ -123,7 +123,7 @@ Essas contagens são apenas o estado no instante da consulta e não constituem e
 
 ## Estado consolidado após migration 029 — 29/11/2026
 
-- Histórico remoto: 30 registros, incluindo o bootstrap sem arquivo local e 29 migrations REP-P com correspondência nominal local.
+- Histórico remoto: 31 registros, incluindo o bootstrap sem arquivo local e 30 migrations REP-P com correspondência nominal local.
 - Migration 029: versão remota efetiva `20261129014436`, `backend_readonly_select_grants`; aplicada no staging e verificada por `has_table_privilege`.
 - `service_role`: SELECT em `employees`, `establishments` e `profiles`; sem INSERT/UPDATE/DELETE nessas três tabelas.
 - `anon` e `authenticated`: sem SELECT/INSERT/UPDATE/DELETE nessas três tabelas.
@@ -131,3 +131,13 @@ Essas contagens são apenas o estado no instante da consulta e não constituem e
 - Run `46212601409` no commit `d1f283db72741212074a77720867301435972f91`: três jobs aprovados (`build-and-syntax`, `postgres-migrations`, `signer-java`).
 - A equivalência do bootstrap inicial continua sem prova. Não executar `migration repair`, `db push`, nem recriar o bootstrap por suposição.
 - O backup anterior ainda não teve restauração testada; não tratar como backup recuperável validado.
+
+
+## Migration 030 — leituras administrativas pelo backend — 29/11/2026
+
+- Arquivo: `supabase/migrations/20261129020000_backend_admin_read_grants.sql`.
+- Registro remoto: migration `backend_admin_read_grants`, aplicada no projeto staging confirmado pelo usuário.
+- Concede `SELECT` a `service_role` em `punches`, `time_marks` e `justifications`, mantendo o backend sem INSERT/UPDATE/DELETE direto nessas tabelas.
+- Verificação read-only pós-aplicação: `service_role` tem SELECT e não tem INSERT/UPDATE/DELETE nas três tabelas. `authenticated` não tem SELECT em `punches` e `time_marks`; `justifications` conserva a leitura autenticada já existente e protegida por RLS. `anon` não tem SELECT nas três tabelas.
+- Essa concessão dá suporte às novas rotas administrativas backend-only, que validam token com Supabase Auth e papel admin antes de consultar. Não concede acesso de leitura ao navegador para `punches` ou `time_marks`.
+- O CI aplica migration 030 em PostgreSQL efêmero e testa os grants read-only.
