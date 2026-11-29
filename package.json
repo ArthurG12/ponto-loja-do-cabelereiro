@@ -15,7 +15,8 @@
     "test:cades": "node --test server/cades-signer-client.test.js",
     "test:aej": "node --test server/aej-v002.test.js",
     "test:aej-schedules": "node --test server/aej-schedules.test.js",
-    "test:cnpj": "node --test server/cnpj.test.js"
+    "test:cnpj": "node --test server/cnpj.test.js",
+    "test:aej-build": "node --test server/aej-build.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
