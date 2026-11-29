@@ -365,7 +365,7 @@ export async function prepareRepAejExport({ startDate, endDate }) {
   const endIso = rangeEnd.toISOString();
 
   const markResult = await fetchAdminRows(() => supabase.from('time_marks')
-    .select('id,employee_id,punch_type,recorded_at,source,collector_type,collector_id,nsr')
+    .select('id,employee_id,punch_type,recorded_at,source,collector_type,collector_id,is_offline,nsr')
     .eq('establishment_id', establishmentId)
     .gte('recorded_at', startIso).lt('recorded_at', endIso)
     .order('recorded_at').order('nsr'));
