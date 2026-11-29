@@ -29,10 +29,10 @@ const snapshot = () => ({
     valid_from: '2026-01-01T00:00:00-03:00',
   }],
   marks: [
-    { id: 'm1', employee_id: 'employee-uuid', punch_type: 'entrada', recorded_at: '2026-11-02T11:00:15Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 1 },
-    { id: 'm2', employee_id: 'employee-uuid', punch_type: 'saida_intervalo', recorded_at: '2026-11-02T15:00:45Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 2 },
-    { id: 'm3', employee_id: 'employee-uuid', punch_type: 'retorno_intervalo', recorded_at: '2026-11-02T16:00:15Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 3 },
-    { id: 'm4', employee_id: 'employee-uuid', punch_type: 'saida', recorded_at: '2026-11-02T20:00:45Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', nsr: 4 },
+    { id: 'm1', employee_id: 'employee-uuid', punch_type: 'entrada', recorded_at: '2026-11-02T11:00:15Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', is_offline: false, nsr: 1 },
+    { id: 'm2', employee_id: 'employee-uuid', punch_type: 'saida_intervalo', recorded_at: '2026-11-02T15:00:45Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', is_offline: false, nsr: 2 },
+    { id: 'm3', employee_id: 'employee-uuid', punch_type: 'retorno_intervalo', recorded_at: '2026-11-02T16:00:15Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', is_offline: false, nsr: 3 },
+    { id: 'm4', employee_id: 'employee-uuid', punch_type: 'saida', recorded_at: '2026-11-02T20:00:45Z', source: 'tablet', collector_type: '02', collector_id: 'tablet-loja-01', is_offline: false, nsr: 4 },
   ],
   startDate: '2026-11-02',
   endDate: '2026-11-02',
@@ -67,6 +67,9 @@ test('fails closed for odd marks, unknown source and missing INPI metadata', () 
   const source = snapshot();
   source.marks[0].source = 'manual';
   assert.throws(() => buildAejFromSnapshot(source, env), /Origem da marcação/);
+  const offline = snapshot();
+  offline.marks[0].is_offline = true;
+  assert.throws(() => buildAejFromSnapshot(offline, env), /estado offline/);
   const noRegistration = { ...env };
   delete noRegistration.REP_AEJ_INPI_REGISTRATION;
   assert.throws(() => buildAejFromSnapshot(snapshot(), noRegistration), /REP_AEJ_INPI_REGISTRATION/);
