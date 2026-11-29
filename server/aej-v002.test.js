@@ -60,3 +60,10 @@ test('requires explicit bank movement minutes and direction', () => {
   a.absences[0].movement = '';
   assert.throws(() => buildAejV002(a), /tipo 1/);
 });
+
+
+test('rejects a modified trailer count after serialization', () => {
+  const original = buildAejV002(sample()).toString('latin1');
+  const tampered = original.replace('99|1|1|1|1|2|0|1|1', '99|1|1|1|1|3|0|1|1');
+  assert.throws(() => validateAejV002(Buffer.from(tampered, 'latin1')), /Contagem do registro 05 diverge/);
+});
