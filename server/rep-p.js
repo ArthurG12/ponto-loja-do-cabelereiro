@@ -167,7 +167,7 @@ export async function listAdminEmployees() {
   if (!configured || !supabase) return { ok: false, error: 'Backend REP-P indisponível.', employees: [] };
   const { data, error } = await supabase
     .from('employees')
-    .select('id,full_name,schedule_code,active,photo_url,cpf')
+    .select('id,full_name,schedule_code,active,photo_url,cpf,esocial_registration')
     .order('full_name');
   if (error) {
     console.error('Falha ao consultar equipe administrativa REP-P:', error.code || 'sem código');
