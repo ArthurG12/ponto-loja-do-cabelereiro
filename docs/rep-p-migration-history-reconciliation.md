@@ -4,7 +4,7 @@ Data da verificação: 2026-11-29 UTC
 Projeto conectado: `khorljctuizdvaahywaf` (CLI identifica o projeto como production)  
 Branch: `feat/rep-p-arp`
 
-## Resultado da consulta CLI
+## Resultado da consulta CLI e do catálogo remoto
 
 Comando executado pelo operador:
 
@@ -12,7 +12,7 @@ Comando executado pelo operador:
 npx --yes supabase@latest migration list --linked
 ```
 
-O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A tabela exibiu **28 versões remotas e nenhuma versão local correspondente**. O comando `list_migrations` do Supabase confirmou **29 registros remotos**. Portanto, há 29 registros remotos, 28 arquivos locais REP-P conhecidos e uma entrada remota adicional de bootstrap sem arquivo local identificado.
+O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A tabela exibiu **29 versões remotas e nenhuma versão local correspondente**. A consulta somente leitura ao catálogo `supabase_migrations.schema_migrations` confirmou exatamente **29 registros remotos**. A branch contém **28 arquivos locais** em `supabase/migrations/`.
 
 ## Histórico remoto confirmado
 
@@ -48,18 +48,30 @@ O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A tabela ex
 | 20261129011946 | rls_initplan_and_fk_indexes |
 | 20261129012008 | justifications_voided_by_index |
 
-## Correspondência nominal candidata (ainda não validada por SQL)
+## Correspondência nominal candidata
 
-Os nomes registrados remotamente correspondem nominalmente aos sufixos dos arquivos locais `202611260001`–`202611260007`, `202611270008`–`202611270017` e `202611280018`–`202611280028`. Isso sugere uma correspondência de 28 para 28, mas **não prova que o conteúdo de cada arquivo seja idêntico ao SQL aplicado no remoto**.
+Os 28 nomes remotos REP-P correspondem nominalmente aos sufixos dos 28 arquivos locais `202611260001`–`202611260007`, `202611270008`–`202611270017` e `202611280018`–`202611280028`. Isso sugere correspondência nominal de 28 para 28, mas **não prova que o conteúdo de cada arquivo seja idêntico ao SQL aplicado no remoto**.
 
-A entrada `20261127040934 bootstrap_ponto_facil_base_schema` não possui arquivo local correspondente identificado. Ela pode representar o schema base anterior às migrations REP-P, mas sua origem e conteúdo ainda precisam ser recuperados/confirmados. Não criar um arquivo vazio ou no-op com esse nome para simular o histórico.
+## Evidência adicional: schema base no Git
+
+Foi localizado `supabase/schema.sql` tanto em `main` quanto em `feat/rep-p-arp`. O arquivo tem 21.758 bytes e seu commit de introdução é `29b8b0384b5ab765e8620818900932ff9b1b372c` (31/10/2026). Esse é um artefato histórico relevante e candidato a fonte do schema inicial.
+
+Entretanto, `supabase/schema.sql` **não é** uma migration chamada `bootstrap_ponto_facil_base_schema`, e a presença do arquivo no Git não prova que seu conteúdo foi exatamente o SQL submetido ao Supabase em 27/11/2026. O catálogo de migrations guarda versão/nome, não o corpo SQL executado. A origem do bootstrap continua pendente de confirmação.
+
+## Verificações executadas
+
+- Consulta read-only ao catálogo remoto: 29 registros, PostgreSQL 17.12, database `postgres`, role da sessão `postgres`.
+- Árvore Git da branch: exatamente 28 arquivos em `supabase/migrations/`; nenhum arquivo local de bootstrap.
+- Árvore Git de `main`: contém `supabase/schema.sql`, sem pasta local de migrations.
+- CI do commit `bd548e87a9e32f24186e1a9057469721ffed5a54`: concluída com sucesso nos jobs `postgres-migrations`, `build-and-syntax` e `signer-java`.
+- O CI valida os arquivos e testes do repositório; não prova equivalência do SQL remoto executado.
 
 ## Próximas verificações obrigatórias
 
-1. Recuperar a origem e o SQL exato da migration `bootstrap_ponto_facil_base_schema` ou documentar formalmente a origem do schema inicial, com evidência.
-2. Comparar cada arquivo local com o SQL realmente aplicado, quando disponível, e validar o estado efetivo do banco: tabelas, colunas, constraints, índices, funções, triggers, policies e grants.
-3. Conferir especificamente a entrada `rep_employer_afd_type2`: o histórico retornou versão `20261127185216`; versões anteriores anotadas em documentação estavam divergentes.
-4. Só depois preparar uma estratégia revisada para o CLI. Renomear arquivos para versões remotas só é aceitável após comprovar equivalência; não usar `migration repair` como substituto dessa prova.
+1. Recuperar a origem/registro de execução do SQL da migration `bootstrap_ponto_facil_base_schema` ou comprovar por evidências que foi derivada de `supabase/schema.sql`.
+2. Comparar cada migration local com o SQL efetivamente aplicado, quando houver registro recuperável. O catálogo remoto sozinho não contém esse SQL.
+3. Fazer uma comparação de estado efetivo do banco: tipos, tabelas, colunas, constraints, índices, funções, triggers, policies e grants, considerando também as migrations aditivas e o schema legado.
+4. Só depois preparar uma estratégia de reconciliação do CLI. Renomear arquivos para versões remotas só é aceitável após comprovar equivalência; não usar `migration repair` como substituto dessa prova.
 5. Reexecutar a listagem em modo atual: `npx --yes supabase@latest migration list --remote`.
 
 ## Comandos proibidos até concluir a reconciliação
@@ -71,6 +83,5 @@ Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQ
 - O CLI identificou o projeto conectado como **production**; tratar todas as operações como potencialmente produtivas, apesar de o projeto ter sido usado como staging no fluxo anterior.
 - As migrations 018–028 foram aplicadas anteriormente e verificadas no projeto conectado; não reaplicar.
 - Backup prévio foi exportado para schema público, dados públicos e roles; restauração ainda não foi testada e schemas gerenciados não estão incluídos.
-- Nenhuma alteração de produção, merge ou deploy foi feita nesta etapa.
+- Nenhuma alteração de banco, produção, merge ou deploy foi feita nesta etapa.
 - PR #1 permanece Draft e não mesclado.
-- CI verde em commit anterior valida os jobs executados, não a equivalência do histórico remoto com os arquivos locais.
