@@ -154,6 +154,29 @@ const remoteApi = {
     const result = await adminRequest(`/api/rep-p/admin/justifications?${query.toString()}`);
     return { ok: result.ok, error: result.error, justifications: result.justifications || [] };
   },
+  async getEstablishment() {
+    const result = await adminRequest('/api/rep-p/admin/establishment');
+    return { ok: result.ok, error: result.error, establishment: result.establishment || null };
+  },
+  async setResponsibleCpf(cpf) {
+    const normalized = String(cpf || '').replace(/\\D/g, '');
+    if (normalized.length !== 11) return { ok: false, error: 'Informe os 11 dígitos do CPF do responsável.' };
+    const { error } = await supabase.rpc('admin_set_responsible_cpf', { p_cpf: normalized });
+    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar o CPF do responsável.') };
+    return { ok: true };
+  },
+  async saveEstablishment(input) {
+    const { error } = await supabase.rpc('admin_save_establishment', {
+      p_establishment_id: input.id,
+      p_employer_id_type: input.employer_id_type,
+      p_employer_document: String(input.employer_document || '').replace(/\\D/g, ''),
+      p_cno_caepf: String(input.cno_caepf || '').replace(/\\D/g, '') || null,
+      p_legal_name: input.legal_name,
+      p_service_location: input.service_location,
+    });
+    if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar os dados do empregador.') };
+    return { ok: true };
+  },
   async saveEmployee(input) {
     const { error } = await supabase.rpc('admin_save_employee', {
       p_id: input.id || null,
