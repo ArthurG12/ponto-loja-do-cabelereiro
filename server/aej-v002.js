@@ -18,13 +18,29 @@ function digits(value, label, lengths, { required = false } = {}) {
   assert(!text || lengths.includes(text.length), `${label} deve conter ${lengths.join(' ou ')} dígitos.`);
   return text;
 }
+function isValidCpf(value) {
+  const cpf = String(value ?? '');
+  if (!/^\\d{11}$/.test(cpf) || /^(\\d)\\1{10}$/.test(cpf)) return false;
+  const digit = (length) => {
+    let sum = 0;
+    for (let index = 0; index < length; index += 1) sum += Number(cpf[index]) * (length + 1 - index);
+    const remainder = (sum * 10) % 11;
+    return remainder === 10 ? 0 : remainder;
+  };
+  return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
+}
+function cpf(value, label) {
+  const normalized = digits(value, label, [11], { required: true });
+  assert(isValidCpf(normalized), `${label} deve conter CPF válido.`);
+  return normalized;
+}
 function employerDocument(value, type, label) {
   if (type === '1') {
     const cnpj = normalizeCnpj(value);
     assert(isValidCnpj(cnpj), `${label} deve conter CNPJ válido de 14 posições, inclusive alfanumérico.`);
     return cnpj;
   }
-  return digits(value, label, [11], { required: true });
+  return cpf(value, label);
 }
 function date(value, label) {
   const text = String(value || '');
@@ -88,9 +104,9 @@ export function buildAejV002(input) {
     const id = numericId(link.id, 'Identificador de vínculo');
     assert(!linkIds.has(id), 'Identificador de vínculo duplicado.');
     linkIds.add(id);
-    const cpf = digits(link.cpf, 'CPF do empregado', [11], { required: true });
+    const employeeCpf = cpf(link.cpf, 'CPF do empregado');
     const name = clean(link.name, 'Nome do empregado', 150, { required: true });
-    add('03', [id, cpf, name]);
+    add('03', [id, employeeCpf, name]);
   }
 
   const schedules = input.schedules || [];
