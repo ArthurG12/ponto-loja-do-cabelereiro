@@ -38,7 +38,7 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 ## HLB e infraestrutura
 
 - [ ] Infraestrutura do processo REP-P sincronizada continuamente com a Hora Legal Brasileira; NTP do Observatório Nacional: 200.20.186.75:123/UDP e 200.20.186.94:123/UDP.
-- [ ] Evidência operacional do sincronismo e medição do desvio do relógio do banco que grava clock_timestamp(); não presumir que o relógio do Node prova o relógio do PostgreSQL gerenciado.
+- [ ] Evidência operacional do sincronismo e medição do desvio do relógio do banco que grava clock_timestamp(); não presumir que o relógio do Node prova o relógio do PostgreSQL gerenciado. Referências oficiais: [Observatório Nacional — sincronismo público HLB](https://www.gov.br/observatorio/pt-br/assuntos/areas-de-atuacao/tempo-e-frequencia/acerte-seu-computador-via-internet) e [NTP.br — estrutura e redundância](https://www.ntp.br/conteudo/estrutura/).
 - [ ] Monitor externo independente para quedas abruptas e recuperação; evento AFD tipo 6 de indisponibilidade/retorno deve refletir fatos reais.
 - [ ] Limitação distribuída de tentativas por IP e identidade no gateway confiável, com IP do cliente obtido somente de proxy explicitamente confiável.
 - [ ] Backups automáticos, retenção, cópia externa e ensaio de restauração em ambiente isolado.
