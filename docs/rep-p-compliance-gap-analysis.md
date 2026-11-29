@@ -225,4 +225,14 @@ Esta seção prevalece sobre os trechos históricos anteriores quando houver div
 - A listagem de colaboradores, relatórios de marcações, justificativas e dados do estabelecimento passaram a usar endpoints backend com autenticação administrativa. As consultas paginam os resultados e limitam períodos a 32 dias.
 - A aba **Empregador** foi adicionada ao painel para informar o CPF do responsável e os campos de identificação do empregador/local de prestação. O banco continua validando os campos e registrando o evento AFD tipo 2 transacionalmente.
 - O backend exige `SUPABASE_ANON_KEY` para validar access tokens no Auth, além das credenciais privadas já documentadas. `SUPABASE_SERVICE_ROLE_KEY` permanece somente no servidor.
-- Os testes HTTP isolados e o build frontend passaram no run `46213204430` para o commit `3ee7055f3c1fb2620fcf13c30a1b511a9b71954e`; os jobs de migrations PostgreSQL também passaram. O job do assinador Java ainda estava em execução no último acompanhamento; a CI do commit documental posterior deverá concluir novamente.
+- Os testes HTTP isolados e o build frontend passaram no run `46213204430` para o commit `3ee7055f3c1fb2620fcf13c30a1b511a9b71954e`; os jobs de migrations PostgreSQL também passaram. A CI completa do commit documental `9256d8ab83cd9b60aabf728605adaef8405c2b1a` também concluiu com sucesso nos três jobs: [run 46213352156](https://github.com/ArthurG12/ponto-loja-do-cabelereiro/actions/runs/46213352156).
+
+
+## 10. Fechamento da rodada de engenharia — 29/11/2026
+
+- Commit de referência: `9256d8ab83cd9b60aabf728605adaef8405c2b1a`.
+- GitHub Actions: três jobs aprovados (`build-and-syntax`, `postgres-migrations`, `signer-java`), incluindo 21 testes Java CAdES, verificação OpenSSL, JAR sombreado e build Docker não-root. [Run 46213352156](https://github.com/ArthurG12/ponto-loja-do-cabelereiro/actions/runs/46213352156).
+- Migration 030 aplicada e grants read-only confirmados no Supabase staging.
+- Painel administrativo usa autenticação e leituras backend-only; a aba Empregador está disponível para preenchimento dos dados verdadeiros pelo titular.
+- PR #1 permanece aberto, Draft e não mesclado. Nenhum deploy foi realizado.
+- O status continua **não pronto para uso legal REP-P** enquanto não forem concluídos os requisitos externos e normativos listados nesta análise.
