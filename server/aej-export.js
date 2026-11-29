@@ -41,6 +41,9 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
   assert(snapshot && typeof snapshot === 'object', 'Dados de origem AEJ ausentes.');
   const { establishment, employees, history, marks, legacyPunches = [], justifications = [], startDate, endDate, generatedAt = new Date() } = snapshot;
   assert(establishment?.active === true, 'Estabelecimento AEJ inexistente ou inativo.');
+  const timezone = establishment.timezone || 'America/Sao_Paulo';
+  assert(timezone === 'America/Sao_Paulo', 'Fuso horário ainda não suportado pela conversão AEJ de jornadas.');
+  new Intl.DateTimeFormat('en-US', { timeZone: timezone });
   assert(Array.isArray(employees) && employees.length > 0, 'Não há vínculos de empregados para o período AEJ.');
   assert(Array.isArray(marks) && marks.length > 0, 'Não há marcações REP-P no período AEJ.');
   assert(/^\d{4}-\d{2}-\d{2}$/.test(String(startDate || ''))
@@ -72,9 +75,6 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
   }
   assert(legacyPunches.length === 0, 'Existem marcações legadas no período; sua origem/tratamento precisa ser reconciliado antes do AEJ.');
   assert(justifications.length === 0, 'Existem justificativas no período; classifique ausências e banco de horas antes de gerar o AEJ.');
-  const timezone = establishment.timezone || 'America/Sao_Paulo';
-  assert(timezone === 'America/Sao_Paulo', 'Fuso horário ainda não suportado pela conversão AEJ de jornadas.');
-  new Intl.DateTimeFormat('en-US', { timeZone: timezone });
   const employeeById = new Map(employees.map((employee) => [String(employee.id), employee]));
   const links = employees.map((employee) => ({
     id: String(employee.aej_link_id),
