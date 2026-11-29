@@ -1,11 +1,11 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { authenticateRepAdmin, listActiveRepEmployees, listRepPunchesToday, prepareRepAfdExport, recordRepServiceEvent, registerRepPunch } from './rep-p.js';
+import { authenticateRepAdmin, getAdminEstablishment, listActiveRepEmployees, listAdminEmployees, listAdminJustificationsBetween, listAdminPunchesBetween, listRepPunchesToday, prepareRepAfdExport, recordRepServiceEvent, registerRepPunch } from './rep-p.js';
 
 const PORT = Number(process.env.PORT || 5176);
 const HOST = process.env.HOST || '0.0.0.0';
 const MAX_BODY_BYTES = 16 * 1024;
-const REP_ROUTES = new Set(['/api/rep-p/employees', '/api/rep-p/register', '/api/rep-p/today', '/api/rep-p/afd']);
+const REP_ROUTES = new Set(['/api/rep-p/employees', '/api/rep-p/register', '/api/rep-p/today', '/api/rep-p/afd', '/api/rep-p/admin/session', '/api/rep-p/admin/employees', '/api/rep-p/admin/punches', '/api/rep-p/admin/justifications', '/api/rep-p/admin/establishment']);
 let serviceAvailableRecorded = false;
 
 function configured() {
@@ -138,11 +138,73 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
     }
     const employeeListRoute = pathname === '/api/rep-p/employees';
     const afdRoute = pathname === '/api/rep-p/afd';
-    const expectedMethod = employeeListRoute || afdRoute ? 'GET' : 'POST';
+    const adminRoute = pathname.startsWith('/api/rep-p/admin/');
+    const expectedMethod = employeeListRoute || afdRoute || adminRoute ? 'GET' : 'POST';
     if (req.method !== expectedMethod) {
       send(res, 405, { ok: false, error: 'Método não permitido.' }, { allow: employeeListRoute || afdRoute ? 'GET, OPTIONS' : 'POST, OPTIONS' });
       return;
     }
+    if (adminRoute) {
+      const authorization = String(req.headers.authorization || '');
+      const bearer = authorization.match(/^Bearer\\s+([^\\s]+)$/i);
+      if (!bearer) {
+        send(res, 401, { ok: false, error: 'Autenticação necessária.' }, corsHeaders);
+        return;
+      }
+      try {
+        const auth = await authenticateAdmin(bearer[1]);
+        if (auth?.unavailable) {
+          send(res, 503, { ok: false, error: 'Autenticação administrativa indisponível.' }, corsHeaders);
+          return;
+        }
+        if (auth?.ok !== true) {
+          send(res, 401, { ok: false, error: 'Credenciais inválidas ou acesso não autorizado.' }, corsHeaders);
+          return;
+        }
+        if (pathname === '/api/rep-p/admin/session') {
+          if (requestUrl.search) {
+            send(res, 400, { ok: false, error: 'Parâmetros não são permitidos.' }, corsHeaders);
+            return;
+          }
+          send(res, 200, { ok: true }, corsHeaders);
+          return;
+        }
+        if (pathname === '/api/rep-p/admin/employees') {
+          if (requestUrl.search) {
+            send(res, 400, { ok: false, error: 'Parâmetros não são permitidos.' }, corsHeaders);
+            return;
+          }
+          send(res, 200, await listAdminEmployees(), corsHeaders);
+          return;
+        }
+        if (pathname === '/api/rep-p/admin/establishment') {
+          if (requestUrl.search) {
+            send(res, 400, { ok: false, error: 'Parâmetros não são permitidos.' }, corsHeaders);
+            return;
+          }
+          send(res, 200, await getAdminEstablishment(), corsHeaders);
+          return;
+        }
+        const queryKeys = [...requestUrl.searchParams.keys()];
+        const startValues = requestUrl.searchParams.getAll('start');
+        const endValues = requestUrl.searchParams.getAll('end');
+        if (queryKeys.some((key) => !['start', 'end'].includes(key))
+          || startValues.length !== 1 || endValues.length !== 1) {
+          send(res, 400, { ok: false, error: 'Informe somente um parâmetro start e um end.' }, corsHeaders);
+          return;
+        }
+        const range = { start: startValues[0], end: endValues[0] };
+        const result = pathname === '/api/rep-p/admin/punches'
+          ? await listAdminPunchesBetween(range)
+          : await listAdminJustificationsBetween(range);
+        send(res, result.ok ? 200 : 400, result, corsHeaders);
+      } catch (error) {
+        console.error('Falha na consulta administrativa REP-P:', error?.code || 'sem código');
+        send(res, 503, { ok: false, error: 'Consulta administrativa indisponível.' }, corsHeaders);
+      }
+      return;
+    }
+
     if (!readiness()) {
       send(res, 503, { ok: false, error: 'Serviço REP-P não configurado ou evento de disponibilidade ainda não registrado.' }, corsHeaders);
       return;
