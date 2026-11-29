@@ -43,6 +43,33 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
   assert(establishment?.active === true, 'Estabelecimento AEJ inexistente ou inativo.');
   assert(Array.isArray(employees) && employees.length > 0, 'Não há vínculos de empregados para o período AEJ.');
   assert(Array.isArray(marks) && marks.length > 0, 'Não há marcações REP-P no período AEJ.');
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(String(startDate || ''))
+    && /^\d{4}-\d{2}-\d{2}$/.test(String(endDate || ''))
+    && startDate <= endDate, 'Período AEJ inválido.');
+  const parsedStart = new Date(`${startDate}T00:00:00.000Z`);
+  const parsedEnd = new Date(`${endDate}T00:00:00.000Z`);
+  assert(Number.isFinite(parsedStart.getTime()) && parsedStart.toISOString().slice(0, 10) === startDate
+    && Number.isFinite(parsedEnd.getTime()) && parsedEnd.toISOString().slice(0, 10) === endDate,
+  'Período AEJ contém data inexistente.');
+  assert((parsedEnd.getTime() - parsedStart.getTime()) / 86400000 <= 30,
+    'Período AEJ excede 31 dias.');
+  const markIds = new Set();
+  const nsrs = new Set();
+  for (const mark of marks) {
+    const id = String(mark.id || '');
+    const nsr = String(mark.nsr ?? '');
+    assert(id && !markIds.has(id), 'Marcação AEJ ausente ou com identificador duplicado.');
+    assert(/^\d+$/.test(nsr) && BigInt(nsr) > 0n && !nsrs.has(nsr),
+      'NSR AEJ inválido ou duplicado no estabelecimento.');
+    const recordedAt = new Date(mark.recorded_at);
+    assert(Number.isFinite(recordedAt.getTime()), 'Data/hora de marcação inválida no AEJ.');
+    const day = localParts(recordedAt, timezone);
+    const dayKey = `${day.year}-${day.month}-${day.day}`;
+    assert(dayKey >= startDate && dayKey <= endDate,
+      'Marcação AEJ fora do período solicitado.');
+    markIds.add(id);
+    nsrs.add(nsr);
+  }
   assert(legacyPunches.length === 0, 'Existem marcações legadas no período; sua origem/tratamento precisa ser reconciliado antes do AEJ.');
   assert(justifications.length === 0, 'Existem justificativas no período; classifique ausências e banco de horas antes de gerar o AEJ.');
   const timezone = establishment.timezone || 'America/Sao_Paulo';
@@ -75,7 +102,13 @@ export function buildAejFromSnapshot(snapshot, env = process.env) {
 
   const preparedMarks = [];
   for (const [key, dailyMarks] of grouped) {
-    dailyMarks.sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at) || Number(a.nsr) - Number(b.nsr));
+    dailyMarks.sort((a, b) => {
+      const byInstant = new Date(a.recorded_at) - new Date(b.recorded_at);
+      if (byInstant) return byInstant;
+      const left = BigInt(String(a.nsr));
+      const right = BigInt(String(b.nsr));
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
     const localDay = key.slice(key.indexOf(':') + 1);
     const weekday = new Date(`${localDay}T12:00:00-03:00`).getUTCDay();
     assert(weekday >= 1 && weekday <= 6, `Marcação em domingo sem jornada contratual suportada em ${key}; exportação AEJ bloqueada.`);
