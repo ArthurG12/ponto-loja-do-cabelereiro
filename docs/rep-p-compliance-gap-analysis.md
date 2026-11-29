@@ -255,7 +255,7 @@ Nenhum comprovante assinado foi implementado nesta rodada. O CAdES destacado de 
 
 A Receita Federal passou a emitir CNPJs alfanuméricos em julho de 2026. O cadastro do empregador e os serializadores AFD 004/AEJ 002 foram atualizados para aceitar as 12 primeiras posições alfanuméricas e os dois dígitos verificadores numéricos, preservando os CNPJs numéricos existentes. A validação módulo 11 segue o manual oficial da Receita Federal (valores ASCII menos 48 e pesos cíclicos de 2 a 9). O painel normaliza CNPJ para maiúsculas e preserva letras; a RPC do banco valida o DV e registra a identificação normalizada no evento AFD tipo 2.
 
-- Migration 031: `20261129023000_alphanumeric_cnpj_support.sql`.
+- Migration 031: `20261129020804_alphanumeric_cnpj_support.sql` (versão remota efetiva `20261129020804`, aplicada e verificada no staging).
 - Testes JS: vetor oficial `12ABC34501DE35`, CNPJ numérico legado e dígitos inválidos.
 - Teste PostgreSQL: helper valida os formatos numérico/alfanumérico e rejeita DV incorreto.
 - Testes AFD/AEJ: cobertura de CNPJ alfanumérico no cabeçalho e evento de empregador.
