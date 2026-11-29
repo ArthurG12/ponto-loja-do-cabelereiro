@@ -16,7 +16,7 @@ function calculateDigit(body) {
 
 export function isValidCnpj(value) {
   const cnpj = normalizeCnpj(value);
-  if (!/^[A-Z0-9]{12}\\d{2}$/.test(cnpj)) return false;
+  if (!/^[A-Z0-9]{12}\d{2}$/.test(cnpj)) return false;
   const first = calculateDigit(cnpj.slice(0, 12));
   const second = calculateDigit(cnpj.slice(0, 12) + first);
   return cnpj === cnpj.slice(0, 12) + String(first) + String(second);
