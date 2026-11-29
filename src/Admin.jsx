@@ -10,6 +10,7 @@ import {
 const TABS = [
   ['hoje', 'Hoje'],
   ['equipe', 'Equipe'],
+  ['empregador', 'Empregador'],
   ['mes', 'Apuração'],
   ['ajustes', 'Ajustes'],
 ];
@@ -145,6 +146,7 @@ export default function Admin({ onClose, onNotice }) {
     {booting ? <div className="empty">Carregando registros…</div> : <>
       {tab === 'hoje' && <TodayBoard board={board} punches={todayPunches} day={day} />}
       {tab === 'equipe' && <TeamPanel staff={staff} onSaved={reload} />}
+      {tab === 'empregador' && <EmployerPanel onSaved={reload} />}
       {tab === 'mes' && <MonthPanel month={month} setMonth={setMonth} staff={staff} filterPerson={filterPerson} setFilterPerson={setFilterPerson} reports={reports} totals={teamTotals} openId={openId} setOpenId={setOpenId} onExportPunches={exportPunches} onExportApuration={exportApuration} />}
       {tab === 'ajustes' && <AdjustPanel staff={staff} justifications={justifications} onSaved={reload} />}
     </>}
@@ -166,6 +168,100 @@ function TodayBoard({ board, punches, day }) {
       <small className="person-schedule">{SCHEDULE_INFO[person.schedule_code]?.label || 'Jornada'}</small>
     </article>;
   })}</div>;
+}
+
+function EmployerPanel({ onSaved }) {
+  const [establishment, setEstablishment] = useState(null);
+  const [form, setForm] = useState(null);
+  const [responsibleCpf, setResponsibleCpf] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    api.getEstablishment().then((result) => {
+      if (!active) return;
+      if (!result.ok || !result.establishment) {
+        setError(result.error || 'Não foi possível carregar o estabelecimento.');
+      } else {
+        setEstablishment(result.establishment);
+        setForm({
+          id: result.establishment.id,
+          employer_id_type: result.establishment.employer_id_type || '1',
+          employer_document: result.establishment.employer_document || '',
+          cno_caepf: result.establishment.cno_caepf || '',
+          legal_name: result.establishment.legal_name || '',
+          service_location: result.establishment.service_location || '',
+        });
+      }
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function saveResponsible(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const result = await api.setResponsibleCpf(responsibleCpf);
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setResponsibleCpf('');
+    setNotice('CPF do responsável salvo. O número não é exibido novamente nesta tela.');
+  }
+
+  async function saveEmployer(event) {
+    event.preventDefault();
+    if (!form || !establishment?.id) return;
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const result = await api.saveEstablishment(form);
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setNotice('Dados do empregador salvos e evento AFD tipo 2 registrado.');
+    onSaved();
+  }
+
+  if (loading) return <section className="report-panel"><div className="empty">Carregando dados do estabelecimento…</div></section>;
+  if (!form) return <section className="report-panel"><p className="error">{error || 'Estabelecimento não disponível.'}</p></section>;
+
+  return <section className="report-panel">
+    <h3>Identificação do empregador</h3>
+    <p className="muted">Informe os dados reais da Loja do Cabeleireiro. A gravação é protegida por sessão administrativa e gera o evento cadastral correspondente no livro REP-P.</p>
+    <form className="form-card" onSubmit={saveResponsible}>
+      <label>CPF do responsável
+        <input inputMode="numeric" autoComplete="off" value={responsibleCpf} onChange={(event) => setResponsibleCpf(event.target.value.replace(/\\D/g, '').slice(0, 11))} placeholder="11 números" required maxLength={11} />
+      </label>
+      <button className="secondary" type="submit" disabled={busy}>Salvar CPF do responsável</button>
+    </form>
+    <form className="form-card" onSubmit={saveEmployer}>
+      <label>Tipo de identificação do empregador
+        <select value={form.employer_id_type} onChange={(event) => setForm({ ...form, employer_id_type: event.target.value })}>
+          <option value="1">CNPJ</option>
+          <option value="2">CPF</option>
+        </select>
+      </label>
+      <label>{form.employer_id_type === '1' ? 'CNPJ' : 'CPF do empregador'}
+        <input inputMode="numeric" autoComplete="off" value={form.employer_document} onChange={(event) => setForm({ ...form, employer_document: event.target.value.replace(/\\D/g, '').slice(0, form.employer_id_type === '1' ? 14 : 11) })} required maxLength={form.employer_id_type === '1' ? 14 : 11} />
+      </label>
+      <label>CAEPF ou CNO (se aplicável)
+        <input inputMode="numeric" autoComplete="off" value={form.cno_caepf} onChange={(event) => setForm({ ...form, cno_caepf: event.target.value.replace(/\\D/g, '').slice(0, 14) })} />
+      </label>
+      <label>Razão social ou nome do empregador
+        <input value={form.legal_name} onChange={(event) => setForm({ ...form, legal_name: event.target.value.slice(0, 150) })} required maxLength={150} />
+      </label>
+      <label>Local de prestação dos serviços
+        <input value={form.service_location} onChange={(event) => setForm({ ...form, service_location: event.target.value.slice(0, 100) })} required maxLength={100} />
+      </label>
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="success">{notice}</p>}
+      <button className="primary" type="submit" disabled={busy}>{busy ? 'Salvando…' : 'Salvar dados do empregador'}</button>
+    </form>
+  </section>;
 }
 
 function TeamPanel({ staff, onSaved }) {
