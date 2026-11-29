@@ -148,6 +148,14 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
       return;
     }
     if (afdRoute) {
+      const queryKeys = [...requestUrl.searchParams.keys()];
+      const startValues = requestUrl.searchParams.getAll('start');
+      const endValues = requestUrl.searchParams.getAll('end');
+      if (queryKeys.some((key) => !['start', 'end'].includes(key))
+        || startValues.length !== 1 || endValues.length !== 1) {
+        send(res, 400, { ok: false, error: 'Informe somente um parâmetro start e um end.' }, corsHeaders);
+        return;
+      }
       const authorization = String(req.headers.authorization || '');
       const bearer = authorization.match(/^Bearer\s+([^\s]+)$/i);
       if (!bearer) {
