@@ -206,3 +206,14 @@ Esta seção prevalece sobre os trechos históricos anteriores quando houver div
 - Registro INPI, dados reais do desenvolvedor/empregador e documentos de responsabilidade dependem dos titulares e não podem ser fabricados pelo desenvolvimento.
 
 **Conclusão:** o estado é de engenharia avançada em branch e staging, não de REP-P pronto. Não liberar uso legal, não remover o bloqueio AFD, não mesclar o PR nem publicar em produção até fechar os requisitos acima e obter validação independente.
+
+
+### Ajuste adicional de grants e API administrativa — 29/11/2026
+
+- A revisão pós-migration 029 revelou que a interface administrativa ainda tentava ler `profiles`, `employees`, `punches` e `time_marks` diretamente pelo navegador, embora os grants de `profiles`/`employees` tivessem sido restringidos e as tabelas de marcação não tivessem SELECT para os papéis de API. Isso faria autenticação/relatórios falharem no ambiente com os grants restritos.
+- Criadas rotas backend-only `/api/rep-p/admin/session`, `/employees`, `/punches`, `/justifications` e `/establishment`. Cada rota exige Bearer token validado pelo Supabase Auth e perfil admin consultado no backend; o navegador não escolhe o estabelecimento.
+- A autenticação do painel e as leituras de equipe, marcações e justificativas foram alteradas para usar essas rotas, em vez de consultar tabelas sensíveis diretamente com a chave pública.
+- Migration 030 (`20261129015036_backend_admin_read_grants.sql`) concede SELECT somente a `service_role` em `punches`, `time_marks` e `justifications` e revoga DML direto de `service_role` nessas tabelas. A verificação de catálogo no staging confirmou SELECT sem INSERT/UPDATE/DELETE para o backend.
+- A role `authenticated` continua sem SELECT em `punches` e `time_marks`; a leitura autenticada de `justifications` existente foi mantida com RLS. `anon` não tem SELECT nessas três tabelas.
+- Foram acrescentados testes isolados para exigir autenticação administrativa e rejeitar parâmetros de relatório duplicados/desconhecidos. A validação integral do commit mais recente ainda depende da conclusão do GitHub Actions.
+- Não foi criada conta Auth real nem consultados dados pessoais reais; o ensaio ponta a ponta continua pendente.
