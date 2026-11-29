@@ -1,11 +1,11 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { authenticateRepAdmin, getAdminEstablishment, listActiveRepEmployees, listAdminEmployees, listAdminJustificationsBetween, listAdminPunchesBetween, listRepPunchesToday, prepareRepAfdExport, recordRepServiceEvent, registerRepPunch } from './rep-p.js';
+import { authenticateRepAdmin, getAdminEstablishment, listActiveRepEmployees, listAdminEmployees, listAdminJustificationsBetween, listAdminPunchesBetween, listRepPunchesToday, prepareRepAfdExport, prepareRepAejExport, recordRepServiceEvent, registerRepPunch } from './rep-p.js';
 
 const PORT = Number(process.env.PORT || 5176);
 const HOST = process.env.HOST || '0.0.0.0';
 const MAX_BODY_BYTES = 16 * 1024;
-const REP_ROUTES = new Set(['/api/rep-p/employees', '/api/rep-p/register', '/api/rep-p/today', '/api/rep-p/afd', '/api/rep-p/admin/session', '/api/rep-p/admin/employees', '/api/rep-p/admin/punches', '/api/rep-p/admin/justifications', '/api/rep-p/admin/establishment']);
+const REP_ROUTES = new Set(['/api/rep-p/employees', '/api/rep-p/register', '/api/rep-p/today', '/api/rep-p/afd', '/api/rep-p/admin/session', '/api/rep-p/admin/employees', '/api/rep-p/admin/punches', '/api/rep-p/admin/justifications', '/api/rep-p/admin/establishment', '/api/rep-p/aej']);
 let serviceAvailableRecorded = false;
 
 function configured() {
@@ -93,7 +93,7 @@ const handlers = {
   '/api/rep-p/today': listRepPunchesToday,
 };
 
-export function createRepServer({ readiness = ready, authenticateAdmin = authenticateRepAdmin, prepareAfd = prepareRepAfdExport, adminEmployees = listAdminEmployees, adminPunches = listAdminPunchesBetween, adminJustifications = listAdminJustificationsBetween, adminEstablishment = getAdminEstablishment } = {}) {
+export function createRepServer({ readiness = ready, authenticateAdmin = authenticateRepAdmin, prepareAfd = prepareRepAfdExport, prepareAej = prepareRepAejExport, adminEmployees = listAdminEmployees, adminPunches = listAdminPunchesBetween, adminJustifications = listAdminJustificationsBetween, adminEstablishment = getAdminEstablishment } = {}) {
   const server = createServer(async (req, res) => {
     let pathname;
     let requestUrl;
@@ -139,10 +139,11 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
     }
     const employeeListRoute = pathname === '/api/rep-p/employees';
     const afdRoute = pathname === '/api/rep-p/afd';
+    const aejRoute = pathname === '/api/rep-p/aej';
     const adminRoute = pathname.startsWith('/api/rep-p/admin/');
-    const expectedMethod = employeeListRoute || afdRoute || adminRoute ? 'GET' : 'POST';
+    const expectedMethod = employeeListRoute || afdRoute || aejRoute || adminRoute ? 'GET' : 'POST';
     if (req.method !== expectedMethod) {
-      send(res, 405, { ok: false, error: 'Método não permitido.' }, { allow: employeeListRoute || afdRoute || adminRoute ? 'GET, OPTIONS' : 'POST, OPTIONS' });
+      send(res, 405, { ok: false, error: 'Método não permitido.' }, { allow: employeeListRoute || afdRoute || aejRoute || adminRoute ? 'GET, OPTIONS' : 'POST, OPTIONS' });
       return;
     }
     if (!readiness()) {
@@ -206,6 +207,53 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
       } catch (error) {
         console.error('Falha na consulta administrativa REP-P:', error?.code || 'sem código');
         send(res, 503, { ok: false, error: 'Consulta administrativa indisponível.' }, corsHeaders);
+      }
+      return;
+    }
+
+    if (aejRoute) {
+      const queryKeys = [...requestUrl.searchParams.keys()];
+      const startValues = requestUrl.searchParams.getAll('start');
+      const endValues = requestUrl.searchParams.getAll('end');
+      if (queryKeys.some((key) => !['start', 'end'].includes(key))
+        || startValues.length !== 1 || endValues.length !== 1) {
+        send(res, 400, { ok: false, error: 'Informe somente um parâmetro start e um end.' }, corsHeaders);
+        return;
+      }
+      const authorization = String(req.headers.authorization || '');
+      const bearer = authorization.match(/^Bearer\\s+([^\\s]+)$/i);
+      if (!bearer) {
+        send(res, 401, { ok: false, error: 'Autenticação necessária.' }, corsHeaders);
+        return;
+      }
+      try {
+        const auth = await authenticateAdmin(bearer[1]);
+        if (auth?.unavailable) {
+          send(res, 503, { ok: false, error: 'Autenticação administrativa indisponível.' }, corsHeaders);
+          return;
+        }
+        if (auth?.ok !== true) {
+          send(res, 401, { ok: false, error: 'Credenciais inválidas ou acesso não autorizado.' }, corsHeaders);
+          return;
+        }
+        const prepared = await prepareAej({
+          startDate: startValues[0],
+          endDate: endValues[0],
+          actorId: auth.userId,
+        });
+        if (!prepared?.buffer || !Buffer.isBuffer(prepared.buffer)) {
+          send(res, 503, { ok: false, error: 'Preparação AEJ indisponível.' }, corsHeaders);
+          return;
+        }
+        // Nunca disponibilizar AEJ sem assinatura CAdES detached real e validação independente.
+        send(res, 503, { ok: false, error: 'AEJ preparado, mas a assinatura CAdES detached ICP-Brasil e a validação independente ainda não estão configuradas. Nenhum arquivo foi disponibilizado.' }, corsHeaders);
+      } catch (error) {
+        if (error?.statusCode) {
+          send(res, error.statusCode, { ok: false, error: error.message }, corsHeaders);
+          return;
+        }
+        console.error('Falha ao preparar exportação AEJ:', error?.code || 'sem código');
+        send(res, 503, { ok: false, error: 'Exportação AEJ indisponível; nenhum arquivo foi disponibilizado.' }, corsHeaders);
       }
       return;
     }
