@@ -122,3 +122,20 @@ test('keeps contractual expectation when marks coexist with a full-day justifica
   assert.equal(day.worked_minutes, 480);
   assert.equal(day.balance_minutes, null);
 });
+
+
+test('generic other justification does not automatically abate a full day', () => {
+  const data = input();
+  data.justifications = [{
+    employee_id: 'employee-1',
+    category: 'outro',
+    starts_at: '2026-11-03T00:00:00-03:00',
+    ends_at: '2026-11-04T00:00:00-03:00',
+    notes: 'Classificação pendente',
+  }];
+  const report = buildEspelhoPreview(data);
+  const day = report.employees[0].days[1];
+  assert.equal(day.status, 'justificativa_parcial');
+  assert.equal(day.expected_minutes, 480);
+  assert.equal(day.balance_minutes, null);
+});
