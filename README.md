@@ -59,7 +59,7 @@ Checklist detalhado de dependências externas, certificado, identidade legal, jo
 
 A branch `feat/rep-p-arp` é trabalho de adequação em andamento e **não está liberada para uso como REP-P**. A API AFD e a nova rota AEJ permanecem bloqueadas até assinatura CAdES ICP-Brasil real e verificação independente. A preparação AEJ agora carrega dados do Supabase, histórico de jornada e matrícula eSocial, mas falha fechado diante de marcações legadas, justificativas ainda não classificadas ou metadados legais ausentes. Não usar o modo SQLite local como REP-P.
 
-Para executar os testes AEJ: `npm run test:aej`, `npm run test:aej-schedules`, `npm run test:aej-build` e `npm run test:aej-export`. Para os demais testes: `npm run test:rep-p`, `npm run test:auth`, `npm run test:afd`, `npm run test:cnpj` e `npm run test:cades`.
+Para executar os testes AEJ: `npm run test:aej`, `npm run test:aej-schedules`, `npm run test:aej-build` e `npm run test:aej-export`. A apuração interna de jornada e justificativas tem testes próprios em `npm run test:time`. Para os demais testes: `npm run test:rep-p`, `npm run test:auth`, `npm run test:afd`, `npm run test:cnpj` e `npm run test:cades`.
 
 ## Integração REP-P em desenvolvimento
 
@@ -100,7 +100,7 @@ A análise detalhada dos requisitos e das lacunas identificadas nos leiautes ofi
 - Jornada A: segunda a sexta 08:00–12:00 e 13:00–17:00; sábado 08:00–12:00.
 - Jornada B: segunda a sexta 09:00–13:00 e 14:00–18:00; sábado 09:00–13:00.
 
-A apuração de horas não deve ser usada para folha de pagamento até ser implementada e validada de acordo com a jornada real, feriados, convenção coletiva e regras trabalhistas aplicáveis.
+A apuração de horas não deve ser usada para folha de pagamento até ser implementada e validada de acordo com a jornada real, feriados, convenção coletiva e regras trabalhistas aplicáveis. Justificativas parciais, sobrepostas ou coexistentes com marcações ficam sinalizadas para revisão humana; somente justificativas que cobrem o dia local inteiro, sem marcações naquele dia, zeram a jornada prevista. O sistema não presume compensação nem banco de horas.
 
 ## Aviso importante
 
