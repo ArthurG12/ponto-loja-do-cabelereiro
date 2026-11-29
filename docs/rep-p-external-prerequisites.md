@@ -52,7 +52,8 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 
 - [ ] Teste ponta a ponta com contas Auth reais separadas de administrador e colaborador no staging, sem compartilhar senhas/tokens.
 - [ ] Teste de marcação online, idempotência, sequência NSR, bloqueio por PIN, acesso cruzado, justificativas e auditoria.
-- [ ] Teste do comprovante após cada marcação, acesso automático e extração pelo trabalhador por pelo menos 48 horas.
+- [x] Prévia estruturada administrativa do Espelho por empregado/dia, com jornada versionada, marcações, justificativas, minutos, saldo e lacunas; rota protegida e sem inventar marcações.
+- [ ] Emissão PDF final do Espelho e assinatura PAdES ICP-Brasil; teste do comprovante após cada marcação, acesso automático e extração pelo trabalhador por pelo menos 48 horas.
 - [ ] Testes AFD v004 e AEJ 002 com validador independente, assinatura destacada e contagens/registros conferidos.
 - [ ] Registro INPI do programa concluído.
 - [ ] Revisão jurídica/trabalhista dos fluxos e dos documentos.
@@ -64,7 +65,7 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 - Backend REP-P isolado, marcações originais imutáveis, NSR por estabelecimento, ledger AFD e trilha de eventos.
 - Serializador AFD v004 candidato, bloqueado antes de entrega.
 - Assinador Java CAdES com testes sintéticos e verificação OpenSSL no CI, sem certificado ICP-Brasil real provisionado.
-- Serializador estrito AEJ 002, adaptador de jornadas versionadas, ponte e rota backend-only de preparação alimentada por dados reais; a rota não entrega arquivos sem assinatura, e bloqueia fontes legadas/justificativas não classificadas. Ainda faltam integração completa PTRP e Espelho.
+- Serializador estrito AEJ 002, adaptador de jornadas versionadas, ponte e rota backend-only de preparação alimentada por dados reais; a rota não entrega arquivos sem assinatura, e bloqueia fontes legadas/justificativas não classificadas. Prévia estruturada do Espelho disponível em rota administrativa, ainda sem PDF/PAdES. Ainda faltam integração completa PTRP e relatórios assinados.
 - Rotas administrativas backend-only e painel para cadastrar dados reais do empregador.
 - Migrations 001–037 aplicadas no projeto Supabase staging confirmado pelo titular.
 
