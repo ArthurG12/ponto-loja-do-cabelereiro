@@ -98,3 +98,26 @@ test('emits eSocial registration only when the same CPF has multiple vínculos',
   data.employees[1].esocial_registration = '';
   assert.throws(() => buildAejFromSnapshot(data, env), /Matrícula eSocial obrigatória/);
 });
+
+
+test('rejects duplicated NSR, duplicate mark IDs and marks outside the requested period', () => {
+  const duplicateNsr = snapshot();
+  duplicateNsr.marks[1].nsr = duplicateNsr.marks[0].nsr;
+  assert.throws(() => buildAejFromSnapshot(duplicateNsr, env), /NSR AEJ inválido ou duplicado/);
+
+  const duplicateId = snapshot();
+  duplicateId.marks[1].id = duplicateId.marks[0].id;
+  assert.throws(() => buildAejFromSnapshot(duplicateId, env), /identificador duplicado/);
+
+  const outside = snapshot();
+  outside.marks[0].recorded_at = '2026-11-01T11:00:15Z';
+  assert.throws(() => buildAejFromSnapshot(outside, env), /fora do período solicitado/);
+});
+
+test('sorts same-instant marks using exact bigint NSR ordering', () => {
+  const data = snapshot();
+  data.marks[0].nsr = '9007199254740993';
+  data.marks[1].nsr = '9007199254740994';
+  const output = buildAejFromSnapshot(data, env).toString('latin1');
+  assert.match(output, /05\\|1\\|2026-11-02T08:00:00-0300\\|1\\|E\\|001\\|O/);
+});
