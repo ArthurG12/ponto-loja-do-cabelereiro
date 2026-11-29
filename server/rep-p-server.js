@@ -1,11 +1,11 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { authenticateRepAdmin, getAdminEstablishment, listActiveRepEmployees, listAdminEmployees, listAdminJustificationsBetween, listAdminPunchesBetween, listRepPunchesToday, prepareRepAfdExport, prepareRepAejExport, recordRepServiceEvent, registerRepPunch } from './rep-p.js';
+import { authenticateRepAdmin, getAdminEstablishment, listActiveRepEmployees, listAdminEmployees, listAdminJustificationsBetween, listAdminPunchesBetween, listRepPunchesToday, prepareRepAfdExport, prepareRepAejExport, prepareRepEspelho, recordRepServiceEvent, registerRepPunch } from './rep-p.js';
 
 const PORT = Number(process.env.PORT || 5176);
 const HOST = process.env.HOST || '0.0.0.0';
 const MAX_BODY_BYTES = 16 * 1024;
-const REP_ROUTES = new Set(['/api/rep-p/employees', '/api/rep-p/register', '/api/rep-p/today', '/api/rep-p/afd', '/api/rep-p/admin/session', '/api/rep-p/admin/employees', '/api/rep-p/admin/punches', '/api/rep-p/admin/justifications', '/api/rep-p/admin/establishment', '/api/rep-p/aej']);
+const REP_ROUTES = new Set(['/api/rep-p/employees', '/api/rep-p/register', '/api/rep-p/today', '/api/rep-p/afd', '/api/rep-p/admin/session', '/api/rep-p/admin/employees', '/api/rep-p/admin/punches', '/api/rep-p/admin/justifications', '/api/rep-p/admin/establishment', '/api/rep-p/admin/espelho', '/api/rep-p/aej']);
 let serviceAvailableRecorded = false;
 
 function configured() {
@@ -93,7 +93,7 @@ const handlers = {
   '/api/rep-p/today': listRepPunchesToday,
 };
 
-export function createRepServer({ readiness = ready, authenticateAdmin = authenticateRepAdmin, prepareAfd = prepareRepAfdExport, prepareAej = prepareRepAejExport, adminEmployees = listAdminEmployees, adminPunches = listAdminPunchesBetween, adminJustifications = listAdminJustificationsBetween, adminEstablishment = getAdminEstablishment } = {}) {
+export function createRepServer({ readiness = ready, authenticateAdmin = authenticateRepAdmin, prepareAfd = prepareRepAfdExport, prepareAej = prepareRepAejExport, adminEmployees = listAdminEmployees, adminPunches = listAdminPunchesBetween, adminJustifications = listAdminJustificationsBetween, adminEstablishment = getAdminEstablishment, adminEspelho = prepareRepEspelho } = {}) {
   const server = createServer(async (req, res) => {
     let pathname;
     let requestUrl;
@@ -189,6 +189,18 @@ export function createRepServer({ readiness = ready, authenticateAdmin = authent
             return;
           }
           send(res, 200, await adminEstablishment(), corsHeaders);
+          return;
+        }
+        if (pathname === '/api/rep-p/admin/espelho') {
+          const keys = [...requestUrl.searchParams.keys()];
+          const starts = requestUrl.searchParams.getAll('start');
+          const ends = requestUrl.searchParams.getAll('end');
+          if (keys.some((key) => !['start', 'end'].includes(key)) || starts.length !== 1 || ends.length !== 1) {
+            send(res, 400, { ok: false, error: 'Informe somente um parâmetro start e um end.' }, corsHeaders);
+            return;
+          }
+          const result = await adminEspelho({ startDate: starts[0], endDate: ends[0], actorId: auth.userId });
+          send(res, result?.ok ? 200 : 400, result, corsHeaders);
           return;
         }
         const queryKeys = [...requestUrl.searchParams.keys()];
