@@ -137,7 +137,7 @@ export function buildEspelhoPreview(input) {
       const excused = dayExcuses.length > 0;
       let status = 'completo';
       let balance = null;
-      let expectedForDay = fullyExcused ? 0 : expected;
+      let expectedForDay = fullyExcused && noMarks ? 0 : expected;
       if (blocks.length === 0) {
         status = active.length ? 'fora_da_jornada' : 'folga';
         expectedForDay = 0;
