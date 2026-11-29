@@ -65,16 +65,26 @@ function effectiveSchedule(employeeId, day, history) {
   return entries.at(-1)?.schedule_code || null;
 }
 
+function localDayBounds(day) {
+  const dayStart = Date.parse(`${day}T00:00:00-03:00`);
+  const nextDay = new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  return { dayStart, nextDayStart: Date.parse(`${nextDay}T00:00:00-03:00`) };
+}
+
 function dailyJustifications(items, day) {
-  return items.filter((item) => saoPauloDay(item.starts_at) <= day && saoPauloDay(item.ends_at) >= day);
+  const { dayStart, nextDayStart } = localDayBounds(day);
+  return items.filter((item) => {
+    const start = Date.parse(item.starts_at);
+    const end = Date.parse(item.ends_at);
+    return Number.isFinite(start) && Number.isFinite(end)
+      && start < nextDayStart && end > dayStart && end > start;
+  });
 }
 
 function coversWholeLocalDay(item, day) {
   const start = Date.parse(item.starts_at);
   const end = Date.parse(item.ends_at);
-  const dayStart = Date.parse(`${day}T00:00:00-03:00`);
-  const nextDay = new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
-  const nextDayStart = Date.parse(`${nextDay}T00:00:00-03:00`);
+  const { dayStart, nextDayStart } = localDayBounds(day);
   return Number.isFinite(start) && Number.isFinite(end)
     && start <= dayStart && end >= nextDayStart && end > start;
 }
