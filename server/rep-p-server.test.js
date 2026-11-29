@@ -277,3 +277,52 @@ test('readiness requires the Auth public key used for token verification', async
     }
   }
 });
+
+test('AEJ route authenticates administrators and never releases unsigned output', async () => {
+  let prepareCalls = 0;
+  await withTestServer({
+    readiness: () => true,
+    authenticateAdmin: async (token) => token === 'admin-token'
+      ? { ok: true, userId: 'admin-id' }
+      : { ok: false },
+    prepareAej: async () => {
+      prepareCalls += 1;
+      return { buffer: Buffer.from('prepared-but-unsigned'), signed: false };
+    },
+  }, async (url) => {
+    const missing = await fetch(`${url}/api/rep-p/aej?start=2026-11-02&end=2026-11-02`);
+    assert.equal(missing.status, 401);
+    const denied = await fetch(`${url}/api/rep-p/aej?start=2026-11-02&end=2026-11-02`, {
+      headers: { authorization: 'Bearer employee-token' },
+    });
+    assert.equal(denied.status, 401);
+    assert.equal(prepareCalls, 0);
+    const response = await fetch(`${url}/api/rep-p/aej?start=2026-11-02&end=2026-11-02`, {
+      headers: { authorization: 'Bearer admin-token' },
+    });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /assinatura CAdES detached ICP-Brasil/);
+    assert.equal(prepareCalls, 1);
+  });
+});
+
+test('AEJ route rejects unknown and duplicate query parameters before authentication', async () => {
+  let authCalls = 0;
+  await withTestServer({
+    readiness: () => true,
+    authenticateAdmin: async () => { authCalls += 1; return { ok: true, userId: 'admin-id' }; },
+    prepareAej: async () => ({ buffer: Buffer.from('x') }),
+  }, async (url) => {
+    for (const query of [
+      '?start=2026-11-02&start=2026-11-03&end=2026-11-04',
+      '?start=2026-11-02&end=2026-11-04&other=1',
+      '?start=2026-11-02',
+    ]) {
+      const response = await fetch(`${url}/api/rep-p/aej${query}`, {
+        headers: { authorization: 'Bearer admin-token' },
+      });
+      assert.equal(response.status, 400);
+    }
+  });
+  assert.equal(authCalls, 0);
+});
