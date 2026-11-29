@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { buildAfdV004, candidateType7Hash } from './afd-v004.js';
+import { buildAejFromSnapshot } from './aej-export.js';
 
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -328,6 +329,91 @@ function localMidnightUtc(dateText, timezone) {
     if (correction === 0) break;
   }
   return new Date(guess);
+}
+
+
+export async function prepareRepAejExport({ startDate, endDate }) {
+  if (!configured || !supabase) throw new Error('Serviço REP-P não configurado.');
+  if (!validIsoDate(startDate) || !validIsoDate(endDate) || startDate > endDate) {
+    const error = new Error('Período AEJ inválido.');
+    error.statusCode = 400;
+    throw error;
+  }
+  const firstDay = new Date(`${startDate}T00:00:00.000Z`);
+  const lastDay = new Date(`${endDate}T00:00:00.000Z`);
+  const dayCount = Math.round((lastDay - firstDay) / 86400000) + 1;
+  if (dayCount > 31) {
+    const error = new Error('O período máximo de exportação AEJ é de 31 dias.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const { data: establishment, error: establishmentError } = await supabase
+    .from('establishments')
+    .select('id,timezone,active,employer_id_type,employer_document,legal_name')
+    .eq('id', establishmentId)
+    .maybeSingle();
+  if (establishmentError || !establishment?.active) throw new Error('Estabelecimento REP-P não encontrado ou inativo.');
+  const timezone = establishment.timezone;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }).format(new Date()); }
+  catch { throw new Error('Fuso horário do estabelecimento inválido.'); }
+
+  const rangeStart = localMidnightUtc(startDate, timezone);
+  const nextDay = new Date(lastDay.getTime() + 86400000).toISOString().slice(0, 10);
+  const rangeEnd = localMidnightUtc(nextDay, timezone);
+  const startIso = rangeStart.toISOString();
+  const endIso = rangeEnd.toISOString();
+
+  const markResult = await fetchAdminRows(() => supabase.from('time_marks')
+    .select('id,employee_id,punch_type,recorded_at,source,collector_type,collector_id,nsr')
+    .eq('establishment_id', establishmentId)
+    .gte('recorded_at', startIso).lt('recorded_at', endIso)
+    .order('recorded_at').order('nsr'));
+  if (markResult.error) throw new Error('Não foi possível consultar as marcações REP-P do AEJ.');
+  const marks = markResult.data || [];
+  if (!marks.length) throw new Error('Não há marcações REP-P no período solicitado.');
+  const employeeIds = [...new Set(marks.map((mark) => mark.employee_id))];
+  const employeeResult = await fetchAdminRows(() => supabase.from('employees')
+    .select('id,aej_link_id,full_name,cpf,esocial_registration')
+    .in('id', employeeIds));
+  if (employeeResult.error || employeeResult.data.length !== employeeIds.length) {
+    throw new Error('Não foi possível resolver todos os vínculos AEJ das marcações.');
+  }
+
+  const [legacyResult, justificationResult, historyResult] = await Promise.all([
+    fetchAdminRows(() => supabase.from('punches')
+      .select('id,employee_id,punch_type,recorded_at,source,voided_at')
+      .in('employee_id', employeeIds)
+      .is('voided_at', null)
+      .gte('recorded_at', startIso).lt('recorded_at', endIso)),
+    fetchAdminRows(() => supabase.from('justifications')
+      .select('id,employee_id,category,starts_at,ends_at,notes')
+      .is('voided_at', null)
+      .in('employee_id', employeeIds)
+      .lte('starts_at', endIso).gte('ends_at', startIso)),
+    supabase.rpc('get_employee_schedule_history', {
+      p_employee_ids: employeeIds,
+      p_start: startIso,
+      p_end: endIso,
+    }),
+  ]);
+  if (legacyResult.error || justificationResult.error || historyResult.error) {
+    console.error('Falha ao consultar dados complementares AEJ:', legacyResult.error?.code || justificationResult.error?.code || historyResult.error?.code || 'sem código');
+    throw new Error('Não foi possível consultar o histórico complementar necessário ao AEJ.');
+  }
+
+  const buffer = buildAejFromSnapshot({
+    establishment,
+    employees: employeeResult.data,
+    history: historyResult.data || [],
+    marks,
+    legacyPunches: legacyResult.data || [],
+    justifications: justificationResult.data || [],
+    startDate,
+    endDate,
+    generatedAt: new Date(),
+  });
+  return { buffer, signed: false, recordCount: marks.length };
 }
 
 export async function prepareRepAfdExport({ startDate, endDate }) {
