@@ -5,7 +5,7 @@ begin;
 
 create table if not exists public.employee_schedule_history (
   id uuid primary key default gen_random_uuid(),
-  employee_id uuid not null references public.employees(id) on delete restrict,
+  employee_id uuid not null,
   schedule_code text not null check (schedule_code in ('A', 'B')),
   valid_from timestamptz not null,
   recorded_at timestamptz not null default clock_timestamp(),
