@@ -1,14 +1,20 @@
 # Reconciliação do histórico de migrations REP-P
 
 Data da verificação: 2026-11-29 UTC  
-Projeto: staging `khorljctuizdvaahywaf`  
+Projeto conectado: `khorljctuizdvaahywaf` (CLI identifica o projeto como production)  
 Branch: `feat/rep-p-arp`
 
-## Estado observado
+## Resultado da consulta CLI
 
-O histórico remoto contém 28 entradas. As migrations aplicadas pelo Supabase MCP receberam versões geradas no momento da aplicação. Os arquivos locais da branch usam prefixos cronológicos próprios. Os nomes/versões não coincidem, inclusive para a base histórica anterior à etapa 018.
+Comando executado pelo operador:
 
-### Histórico remoto observado
+```bash
+npx --yes supabase@latest migration list --linked
+```
+
+O CLI avisou que `--linked` está deprecated e recomenda `--remote`. A tabela exibiu **28 versões remotas e nenhuma versão local correspondente**. O comando `list_migrations` do Supabase confirmou **29 registros remotos**. Portanto, há 29 registros remotos, 28 arquivos locais REP-P conhecidos e uma entrada remota adicional de bootstrap sem arquivo local identificado.
+
+## Histórico remoto confirmado
 
 | Versão remota | Nome registrado |
 |---|---|
@@ -25,7 +31,7 @@ O histórico remoto contém 28 entradas. As migrations aplicadas pelo Supabase M
 | 20261127182751 | rep_afd_v004_hash |
 | 20261127184252 | rep_p_backend_only_legacy_rpcs |
 | 20261127184609 | rep_employee_afd_events |
-| 20261127185252 | rep_employer_afd_type2 |
+| 20261127185216 | rep_employer_afd_type2 |
 | 20261127185550 | afd_clock_adjustments |
 | 20261127190033 | rep_service_availability_events |
 | 20261127190036 | fix_afd_dh_seconds |
@@ -42,25 +48,29 @@ O histórico remoto contém 28 entradas. As migrations aplicadas pelo Supabase M
 | 20261129011946 | rls_initplan_and_fk_indexes |
 | 20261129012008 | justifications_voided_by_index |
 
-## Arquivos locais
+## Correspondência nominal candidata (ainda não validada por SQL)
 
-A branch possui os arquivos locais:
-- `202611260001` a `202611260007` para a base inicial e as primeiras funções REP-P;
-- `202611270008` a `202611270017` para ledger, AFD, disponibilidade e CPF;
-- `202611280018` a `202611280028` para hardening, auditoria e índices.
+Os nomes registrados remotamente correspondem nominalmente aos sufixos dos arquivos locais `202611260001`–`202611260007`, `202611270008`–`202611270017` e `202611280018`–`202611280028`. Isso sugere uma correspondência de 28 para 28, mas **não prova que o conteúdo de cada arquivo seja idêntico ao SQL aplicado no remoto**.
 
-A correspondência por ordem cronológica não prova identidade do SQL. Em particular, a primeira entrada remota `bootstrap_ponto_facil_base_schema` não tem um arquivo com o mesmo nome na listagem local. Não renomear arquivos nem marcar migrations como applied até conferir o SQL efetivamente aplicado e determinar a origem dessa migration base.
+A entrada `20261127040934 bootstrap_ponto_facil_base_schema` não possui arquivo local correspondente identificado. Ela pode representar o schema base anterior às migrations REP-P, mas sua origem e conteúdo ainda precisam ser recuperados/confirmados. Não criar um arquivo vazio ou no-op com esse nome para simular o histórico.
 
-## Procedimento seguro pendente
+## Próximas verificações obrigatórias
 
-1. Executar somente a consulta de leitura `npx supabase migration list --linked` na pasta raiz do repositório e guardar a saída.
-2. Comparar as versões locais e remotas. Não executar `db push`, `migration up`, `migration repair` ou SQL de reaplicação.
-3. Identificar a migration base e comparar as definições atuais do banco com o SQL local (funções, triggers, policies, grants, tabelas, índices e constraints).
-4. Preparar uma migration-history reconciliation revisada, com correspondência comprovada entre cada arquivo e cada versão remota.
-5. Somente depois de revisão, decidir se os arquivos devem ser renomeados para as versões remotas ou se será necessário outro plano compatível com o CLI. Nunca criar linhas artificiais no histórico.
+1. Recuperar a origem e o SQL exato da migration `bootstrap_ponto_facil_base_schema` ou documentar formalmente a origem do schema inicial, com evidência.
+2. Comparar cada arquivo local com o SQL realmente aplicado, quando disponível, e validar o estado efetivo do banco: tabelas, colunas, constraints, índices, funções, triggers, policies e grants.
+3. Conferir especificamente a entrada `rep_employer_afd_type2`: o histórico retornou versão `20261127185216`; versões anteriores anotadas em documentação estavam divergentes.
+4. Só depois preparar uma estratégia revisada para o CLI. Renomear arquivos para versões remotas só é aceitável após comprovar equivalência; não usar `migration repair` como substituto dessa prova.
+5. Reexecutar a listagem em modo atual: `npx --yes supabase@latest migration list --remote`.
 
-## Segurança
+## Comandos proibidos até concluir a reconciliação
 
-As migrations 018–028 já estão aplicadas no staging. Não reaplicar seu DDL. Nenhuma alteração de produção, merge ou deploy foi feita. O PR permanece Draft. O backup público e de roles foi exportado antes das alterações, mas ainda não foi testado por restauração.
+Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQLs 001–028. Não criar linhas artificiais no histórico. O fato de o banco conter objetos esperados ou de a CI passar não comprova que os arquivos locais correspondam ao SQL aplicado.
 
-A CI do commit `c481d22abd486361ddec6d8bde6d357d5a6632ab` concluiu com sucesso nos jobs `build-and-syntax`, `postgres-migrations` e `signer-java`. Isso valida a branch em ambiente efêmero, não prova equivalência entre o histórico remoto e os arquivos locais.
+## Segurança e estado do trabalho
+
+- O CLI identificou o projeto conectado como **production**; tratar todas as operações como potencialmente produtivas, apesar de o projeto ter sido usado como staging no fluxo anterior.
+- As migrations 018–028 foram aplicadas anteriormente e verificadas no projeto conectado; não reaplicar.
+- Backup prévio foi exportado para schema público, dados públicos e roles; restauração ainda não foi testada e schemas gerenciados não estão incluídos.
+- Nenhuma alteração de produção, merge ou deploy foi feita nesta etapa.
+- PR #1 permanece Draft e não mesclado.
+- CI verde em commit anterior valida os jobs executados, não a equivalência do histórico remoto com os arquivos locais.
