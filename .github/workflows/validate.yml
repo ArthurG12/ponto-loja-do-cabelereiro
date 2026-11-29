@@ -37,6 +37,8 @@ jobs:
           node --check server/aej-build.test.js
           node --check server/aej-export.js
           node --check server/aej-export.test.js
+          node --check server/espelho.js
+          node --check server/espelho.test.js
           node --check server/cnpj.js
           node --check server/cnpj.test.js
           node --check server/cades-signer-client.js
@@ -45,7 +47,7 @@ jobs:
           node --check server/rep-p-auth.test.js
           node --check scripts/dev.mjs
       - name: Test isolated REP-P HTTP API
-        run: npm run test:rep-p && npm run test:auth && npm run test:afd && npm run test:aej && npm run test:aej-schedules && npm run test:aej-build && npm run test:aej-export && npm run test:cnpj && npm run test:cades
+        run: npm run test:rep-p && npm run test:auth && npm run test:afd && npm run test:aej && npm run test:aej-schedules && npm run test:aej-build && npm run test:aej-export && npm run test:espelho && npm run test:cnpj && npm run test:cades
       - name: Build frontend
         run: npm run build
 
