@@ -1,7 +1,7 @@
 # Reconciliação do histórico de migrations REP-P
 
 Data da verificação: 2026-11-29 UTC  
-Projeto conectado: `khorljctuizdvaahywaf` (CLI identifica o projeto como production)  
+Projeto: **staging** (`khorljctuizdvaahywaf`; o CLI exibe o rótulo `production`, mas o usuário confirmou que é staging)  
 Branch: `feat/rep-p-arp`
 
 ## Resultado da consulta CLI e do catálogo remoto
@@ -62,10 +62,11 @@ Entretanto, `supabase/schema.sql` **não é** uma migration chamada `bootstrap_p
 
 ## Verificações executadas
 
-- Consulta read-only ao catálogo remoto: 29 registros, PostgreSQL 17.12, database `postgres`, role da sessão `postgres`.
+- Consulta read-only ao catálogo remoto: 31 registros, PostgreSQL 17.12, database `postgres`, role da sessão `postgres`.
 - Árvore Git da branch: exatamente 30 arquivos em `supabase/migrations/`; nenhum arquivo local de bootstrap.
 - Árvore Git de `main`: contém `supabase/schema.sql`, sem pasta local de migrations.
 - CI do commit `bd548e87a9e32f24186e1a9057469721ffed5a54`: concluída com sucesso nos jobs `postgres-migrations`, `build-and-syntax` e `signer-java`.
+- CI do commit `3ee7055f3c1fb2620fcf13c30a1b511a9b71954e`: concluída com sucesso nos três jobs, incluindo build Docker do assinador; valida os testes de leitura administrativa e migration 030.
 - O CI valida os arquivos e testes do repositório; não prova equivalência do SQL remoto executado.
 
 ## Próximas verificações obrigatórias
@@ -78,7 +79,7 @@ Entretanto, `supabase/schema.sql` **não é** uma migration chamada `bootstrap_p
 
 ## Comandos proibidos até concluir a reconciliação
 
-Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQLs 001–028. Não criar linhas artificiais no histórico. O fato de o banco conter objetos esperados ou de a CI passar não comprova que os arquivos locais correspondam ao SQL aplicado.
+Não executar `db push`, `migration up`, `migration repair`, nem reaplicar os SQLs 001–030. Não criar linhas artificiais no histórico. O fato de o banco conter objetos esperados ou de a CI passar não comprova que os arquivos locais correspondam ao SQL aplicado.
 
 ## Segurança e estado do trabalho
 
