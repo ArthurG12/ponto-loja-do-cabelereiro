@@ -75,3 +75,13 @@ Este documento separa o que pode ser desenvolvido no repositório do que depende
 - A aplicação não pode ser declarada REP-P conforme enquanto os requisitos acima estiverem sem evidência.
 - O projeto Supabase conectado é staging; não fazer deploy, merge ou migração para produção sem autorização específica.
 - O PR #1 deve permanecer Draft e aberto até a revisão e autorização expressa de merge.
+
+
+### Apuração interna e justificativas — proteção contra classificação automática
+
+- [x] Corrigida a seleção de justificativas: a apuração mensal conserva todas as justificativas que intersectam cada dia, em vez de escolher silenciosamente a primeira.
+- [x] Corrigido o intervalo temporal local: o fim é exclusivo; justificativa encerrada à meia-noite não alcança o dia seguinte.
+- [x] Somente justificativa que cobre integralmente o dia local, sem marcações naquele dia, abona a jornada prevista automaticamente.
+- [x] Justificativa parcial, sobreposta ou coexistente com marcações exige revisão humana; saldo não é calculado automaticamente.
+- [x] Painel e CSV identificam os dias que exigem revisão; testes automatizados em `src/time.test.js`.
+- [ ] Classificar formalmente ausências, compensações, DSR, feriados, banco de horas e demais ocorrências segundo a jornada real e documentação trabalhista da empresa antes de liberar AEJ ou apuração para folha.
