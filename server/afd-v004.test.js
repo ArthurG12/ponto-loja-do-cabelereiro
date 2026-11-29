@@ -147,3 +147,24 @@ test('validador detecta CRC corrompido', () => {
   broken[20] = broken[20] === 0x31 ? 0x32 : 0x31;
   assert.equal(validateAfdV004(broken).ok, false);
 });
+
+
+test('accepts Receita Federal alphanumeric CNPJ in AFD header and type 2 event', () => {
+  const cnpj = '12ABC34501DE35';
+  const records = [{
+    nsr: 1, record_type: '2', occurred_at: '2026-11-27T12:00:00.000Z',
+    record_payload: {
+      recorded_at: '2026-11-27T12:00:00.000Z',
+      responsible_cpf: '52998224725',
+      employer_id_type: '1',
+      employer_document: cnpj,
+      cno_caepf: '',
+      legal_name: 'Loja Teste Ltda',
+      service_location: 'Belo Horizonte - MG',
+    },
+  }];
+  const output = buildAfdV004({ header: { ...header, employer_document: cnpj }, records });
+  const lines = output.toString('latin1').split('\\r\\n');
+  assert.ok(lines[0].includes('11' + cnpj));
+  assert.ok(lines[1].includes('1' + cnpj));
+});
