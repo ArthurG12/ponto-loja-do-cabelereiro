@@ -54,6 +54,9 @@ Cada push na branch `main` gera o build e publica. O endereço do Supabase e a c
 
 ## Estado da adequação REP-P
 
+Checklist detalhado de dependências externas, certificado, identidade legal, jornada, HLB e validação: [docs/rep-p-external-prerequisites.md](docs/rep-p-external-prerequisites.md).
+
+
 A branch `feat/rep-p-arp` é trabalho de adequação em andamento e **não está liberada para uso como REP-P**. A API AFD permanece bloqueada até a assinatura CAdES ICP-Brasil real e verificação independente. O serializador AEJ 002 foi implementado e testado isoladamente, mas a montagem PTRP/Espelho ainda depende de histórico contratual e tratamento auditável. Não usar o modo SQLite local como REP-P.
 
 Para executar os testes do leiaute AEJ: `npm run test:aej`. Para os demais testes: `npm run test:rep-p`, `npm run test:auth`, `npm run test:afd` e `npm run test:cades`.
