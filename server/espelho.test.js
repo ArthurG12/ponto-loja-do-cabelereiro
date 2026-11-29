@@ -66,7 +66,7 @@ test('does not treat a partial-day justification as a full-day abono', () => {
   }];
   const report = buildEspelhoPreview(data);
   const day = report.employees[0].days[1];
-  assert.equal(day.status, 'justificativa_parcial');
+  assert.equal(day.status, 'justificativa_para_revisao');
   assert.equal(day.expected_minutes, 480);
   assert.equal(day.balance_minutes, null);
   assert.equal(day.justifications.length, 1);
@@ -135,7 +135,7 @@ test('generic other justification does not automatically abate a full day', () =
   }];
   const report = buildEspelhoPreview(data);
   const day = report.employees[0].days[1];
-  assert.equal(day.status, 'justificativa_parcial');
+  assert.equal(day.status, 'justificativa_para_revisao');
   assert.equal(day.expected_minutes, 480);
   assert.equal(day.balance_minutes, null);
 });
