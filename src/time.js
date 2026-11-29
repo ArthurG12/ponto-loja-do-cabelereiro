@@ -248,7 +248,9 @@ function justificationsForDay(value, dayKey) {
   const abonoCategories = new Set(['atestado', 'folga']);
   const fullDay = items.length > 0 && items.every((item) =>
     abonoCategories.has(item.category)
-    && Date.parse(item.starts_at) <= startMs && Date.parse(item.ends_at) >= endMs);
+    && Date.parse(item.starts_at) <= startMs
+    // Legacy records used 23:59 as an inclusive end-of-day marker.
+    && Date.parse(item.ends_at) >= endMs - 60_000);
   return { items, fullDay };
 }
 
