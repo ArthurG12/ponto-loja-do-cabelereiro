@@ -58,3 +58,12 @@ test('monthly apuration retains every overlapping justification instead of picki
   assert.equal(row.balance, null);
   assert.equal(report.totals.reviewRequired, 1);
 });
+
+
+test('does not infer abono from the generic other category, even for a full day', () => {
+  const generic = { ...fullDay, category: 'outro' };
+  const row = computeDay('A', day, [], generic, '2026-11-04');
+  assert.equal(row.expected, 480);
+  assert.equal(row.balance, null);
+  assert.equal(row.fullyExcused, false);
+});
