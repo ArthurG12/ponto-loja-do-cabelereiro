@@ -47,6 +47,12 @@ test('requires a reason for manual and discarded punches', () => {
   assert.throws(() => buildAejV002(a), /Motivo obrigatório/);
 });
 
+test('rejects invalid CPF check digits in employee links', () => {
+  const data = sample();
+  data.links[0].cpf = '12345678900';
+  assert.throws(() => buildAejV002(data), /CPF do empregado deve conter CPF válido/);
+});
+
 test('rejects injection delimiters and malformed date/time', () => {
   const a = sample();
   a.links[0].name = 'Pessoa|Falsa';
