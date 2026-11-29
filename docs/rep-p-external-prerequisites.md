@@ -2,6 +2,31 @@
 
 Este documento separa o que pode ser desenvolvido no repositório do que depende de identidade real, serviços externos, operação ou validação especializada. Não preencher campos com dados fictícios para fazer a exportação passar.
 
+## Situação externa informada pelo titular — 29/11/2026
+
+- Titular e responsável técnico: pessoa física (confirmado pelo titular).
+- Registro do Ponto Fácil no INPI: ainda não solicitado.
+- Certificado ICP-Brasil do desenvolvedor: ainda não obtido.
+- Consequência: o cadastro/assinatura do pedido no e-Software e a assinatura CAdES real permanecem bloqueados. Não preencher o registro INPI com protocolo fictício nem provisionar chave privada de teste como se fosse certificado válido.
+
+## Ordem prática para o registro no INPI
+
+1. Obter um certificado digital qualificado **e-CPF ICP-Brasil**, emitido por Autoridade Certificadora credenciada. O serviço oficial do INPI informa que Gov.br e outras assinaturas avançadas não são aceitas no e-Software.
+2. Conferir a compatibilidade do certificado com o sistema e-Software na lista publicada pelo INPI e manter a chave privada sob controle exclusivo do titular.
+3. Criar/validar o cadastro no e-INPI.
+4. Preparar a documentação técnica do programa e gerar o resumo hash do material que será identificado no pedido. A guarda e integridade da documentação técnica ficam sob responsabilidade do titular; manter cópia íntegra e versionada do material correspondente ao hash.
+5. Emitir a GRU do serviço 730, pagar e guardar o número. A página oficial consultada em 29/11/2026 exibia R$ 210,00; confirmar o valor na tabela/GRU no momento do pagamento, pois pode mudar.
+6. Gerar a Declaração de Veracidade (DV) vinculada à GRU, assiná-la com certificado digital qualificado ICP-Brasil e protocolar no e-Software.
+7. Acompanhar o pedido e a RPI; guardar protocolo, decisão e certificado eletrônico emitido.
+
+**Importante:** o certificado ICP-Brasil é pré-requisito do próprio pedido INPI, além de ser necessário para os ensaios de assinatura do REP-P. Não envie PFX/P12, senha, PIN ou chave privada pelo chat, issue ou repositório. O certificado deverá ser instalado/configurado diretamente no ambiente privado de assinatura, com fingerprint conferido por canal independente.
+
+Referências oficiais:
+- [Solicitar registro de programa de computador — Gov.br/INPI](https://www.gov.br/pt-br/servicos/solicitar-o-registro-de-programa-de-computador)
+- [Guia básico de registro de programa de computador — INPI](https://www.gov.br/inpi/pt-br/servicos/programas-de-computador/guia-basico)
+- [Perguntas frequentes sobre certificação digital — ITI](https://www.gov.br/iti/pt-br/acesso-a-informacao/perguntas-frequentes/certificacao-digital)
+- [Validador oficial de assinaturas — ITI](https://validar.iti.gov.br/)
+
 ## Identidade legal e registros
 
 - [ ] Nome/razão social exato do empregador.
