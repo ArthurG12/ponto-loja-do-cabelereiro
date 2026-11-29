@@ -54,8 +54,8 @@ A página do MTE disponibiliza versões atualizadas em 31/07/2026:
 | Dados do empregador | Migration 013 adiciona fluxo administrativo protegido para CPF do responsável e dados do empregador; alteração gera AFD tipo 2 transacional | Integrar formulário administrativo, preencher dados reais da Loja do Cabeleireiro e validar CNPJ/CPF, CAEPF/CNO e local de prestação antes da operação real |
 | Identidade do software | Não há número INPI nem metadados completos do desenvolvedor | Criar configuração versionada com registro INPI, versão, CPF/nome/e-mail do desenvolvedor |
 | AFD | Serializador AFD v004 e rota autenticada de preparação implementados; entrega continua bloqueada em 503. Hash tipo 7 permanece candidato. | Validar independentemente a serialização do tipo 7, concluir validação independente do AFD e só então integrar a assinatura real e liberar AFD + .p7s juntos |
-| AEJ/PTRP | Tratamento formal e AEJ ainda não implementados | Criar trilha de tratamento sem alterar originais, geração AEJ 002 e Espelho |
-| Comprovante | Não há comprovante REP-P assinado | Gerar PDF PAdES por marcação e disponibilizar histórico mínimo de 48 horas |
+| AEJ/PTRP | Serializador estrito AEJ 002 e testes automatizados implementados; não há ainda fonte histórica confiável de horários contratuais, trilha de tratamento PTRP nem montagem integrada de todos os registros 01–08 | Implementar histórico de jornada contratual, tratamento auditável sem alterar originais, mapeamento de ausências/banco de horas, geração integrada e Espelho; validar com amostras oficiais |
+| Comprovante | Não há geração PDF/PAdES individual nem armazenamento/acesso 48h | Implementar comprovante PDF com assinatura PAdES ICP-Brasil, entrega após marcação, retenção e extração pelo trabalhador |
 | HLB | clock_timestamp() do PostgreSQL, sem prova de sincronismo | Hospedar o serviço de tempo em infraestrutura controlada, sincronizar com ON/HLB, monitorar desvio e guardar evidências operacionais |
 | Disponibilidade | Migration 015 registra eventos 07/08 no início e no encerramento gracioso do backend, com NSR e timestamp DH | Monitor externo para quedas abruptas, eventos de retorno de energia (02), alertas, backup e recuperação |
 | RPCs legadas e acesso | Migration 011 revoga do navegador as RPCs legadas de listagem, PIN e marcação; migration 026 reforça correções legadas auditadas; API AFD valida o token por `auth.getUser(accessToken)` e consulta `profiles.role` no backend; testes automatizados cobrem token inválido/revogado (contrato Auth), usuário anônimo, perfil ausente/não-admin e falha de consulta | Executar ensaio de ponta a ponta com contas Auth reais de administrador e colaborador no staging; revisar rate limiting, RLS, grants e advisors do Supabase |
@@ -79,7 +79,7 @@ A RPC `admin_adjust_rep_clock` exige administrador autenticado e CPF válido no 
 
 ### Identificação do empregador (migration 013)
 
-A migration 013 adiciona o CPF do responsável ao perfil administrativo, sem expor essa coluna por grants de leitura do cliente. O administrador informa seu CPF por `admin_set_responsible_cpf`; a alteração dos dados do estabelecimento é feita por `admin_save_establishment`. Um trigger valida a sessão administrativa, o CPF do responsável e os campos do empregador, e gera o AFD tipo 2 com NSR na mesma transação. Se faltar CPF ou algum campo obrigatório, a alteração é revertida. A integração do formulário administrativo ainda está pendente; os dados reais da empresa não foram preenchidos no staging.
+A migration 013 adiciona o CPF do responsável ao perfil administrativo, sem expor essa coluna por grants de leitura do cliente. O administrador informa seu CPF por `admin_set_responsible_cpf`; a alteração dos dados do estabelecimento é feita por `admin_save_establishment`. Um trigger valida a sessão administrativa, o CPF do responsável e os campos do empregador, e gera o AFD tipo 2 com NSR na mesma transação. Se faltar CPF ou algum campo obrigatório, a alteração é revertida. A aba administrativa Empregador foi integrada ao painel e usa essas RPCs. Os dados reais da empresa ainda não foram preenchidos no staging.
 
 ### Eventos cadastrais de empregados (migration 012)
 
@@ -236,3 +236,16 @@ Esta seção prevalece sobre os trechos históricos anteriores quando houver div
 - Painel administrativo usa autenticação e leituras backend-only; a aba Empregador está disponível para preenchimento dos dados verdadeiros pelo titular.
 - PR #1 permanece aberto, Draft e não mesclado. Nenhum deploy foi realizado.
 - O status continua **não pronto para uso legal REP-P** enquanto não forem concluídos os requisitos externos e normativos listados nesta análise.
+
+
+### AEJ 002 — serializador e limite de integração (29/11/2026)
+
+Foi adicionado `server/aej-v002.js`, com serialização estrita do leiaute oficial publicado pelo MTE em 31/07/2026, registros 01–08 e 99, campos separados por pipe, ISO-8859-1, CRLF, marcador de assinatura de 100 caracteres, validação de datas DH com segundos fixos em 00, referências de REP/vínculo/horário, fontes e motivos obrigatórios, e validação explícita de movimentos de banco de horas. Os testes cobrem formato, referências, motivos e rejeição de injeção por delimitadores.
+
+**O serializador não é uma exportação AEJ pronta.** A integração foi deliberadamente limitada porque o banco ainda não mantém histórico versionado das jornadas contratuais, tratamento PTRP formal das marcações, matrícula eSocial, nem eventos completos de ausência/DSR/banco de horas. Usar apenas o `schedule_code` atual para meses anteriores ou inferir ausências produziria registros inexatos. O módulo aceita dados normalizados e rejeita informações ausentes; não assina nem libera arquivos.
+
+Fonte oficial: [Leiaute AEJ 002 do MTE, atualizado em 31/07/2026](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/leiaute-do-arquivo-eletronico-de-jornada-aej.pdf).
+
+### Comprovantes PAdES
+
+Nenhum comprovante assinado foi implementado nesta rodada. O CAdES destacado de AFD/AEJ e a assinatura PAdES de comprovantes têm envelopes e fluxos de verificação diferentes. Não reutilizar a resposta CAdES como assinatura PAdES. A implementação depende de perfil PAdES compatível com ICP-Brasil, certificado real provisionado e validação independente.
