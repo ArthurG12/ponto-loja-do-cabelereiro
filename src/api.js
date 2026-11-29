@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { saoPauloParts, wallToIso } from './time.js';
+import { dayRange, saoPauloParts, wallToIso } from './time.js';
 import { sqliteApi } from './sqlite-api.js';
 
 export function randomId() {
@@ -198,7 +198,7 @@ const remoteApi = {
       p_employee_id: input.employee_id,
       p_category: input.category,
       p_starts_at: `${input.starts_on}T00:00:00-03:00`,
-      p_ends_at: `${input.ends_on}T23:59:00-03:00`,
+      p_ends_at: dayRange(input.ends_on).end,
       p_notes: input.notes?.trim() || '',
     });
     if (error) return { ok: false, error: messageFrom(error, 'Não foi possível salvar o abono.') };
