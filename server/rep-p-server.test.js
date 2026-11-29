@@ -185,3 +185,68 @@ test('AFD export rejects duplicate and unexpected query parameters before authen
   });
   assert.equal(authorizationCalls, 0);
 });
+
+
+test('admin API rejects requests without a bearer token', async () => {
+  let readCalls = 0;
+  await withTestServer({
+    readiness: () => true,
+    authenticateAdmin: async () => ({ ok: true, userId: 'admin-id' }),
+    adminEmployees: async () => { readCalls += 1; return { ok: true, employees: [] }; },
+  }, async (url) => {
+    const response = await fetch(`${url}/api/rep-p/admin/employees`);
+    assert.equal(response.status, 401);
+  });
+  assert.equal(readCalls, 0);
+});
+
+test('admin session and employee reads require a validated administrator', async () => {
+  let readCalls = 0;
+  await withTestServer({
+    readiness: () => true,
+    authenticateAdmin: async (token) => token === 'admin-token'
+      ? { ok: true, userId: 'admin-id' }
+      : { ok: false },
+    adminEmployees: async () => {
+      readCalls += 1;
+      return { ok: true, employees: [{ id: 'employee-id', full_name: 'Teste' }] };
+    },
+  }, async (url) => {
+    const denied = await fetch(`${url}/api/rep-p/admin/session`, {
+      headers: { authorization: 'Bearer employee-token' },
+    });
+    assert.equal(denied.status, 401);
+    const session = await fetch(`${url}/api/rep-p/admin/session`, {
+      headers: { authorization: 'Bearer admin-token' },
+    });
+    assert.equal(session.status, 200);
+    assert.deepEqual(await session.json(), { ok: true });
+    const employees = await fetch(`${url}/api/rep-p/admin/employees`, {
+      headers: { authorization: 'Bearer admin-token' },
+    });
+    assert.equal(employees.status, 200);
+    assert.deepEqual((await employees.json()).employees, [{ id: 'employee-id', full_name: 'Teste' }]);
+  });
+  assert.equal(readCalls, 1);
+});
+
+test('admin report endpoints reject duplicated and unknown range parameters', async () => {
+  let readCalls = 0;
+  await withTestServer({
+    readiness: () => true,
+    authenticateAdmin: async () => ({ ok: true, userId: 'admin-id' }),
+    adminPunches: async () => { readCalls += 1; return { ok: true, punches: [] }; },
+  }, async (url) => {
+    for (const query of [
+      '?start=2026-11-01T00:00:00Z&start=2026-11-02T00:00:00Z&end=2026-12-01T00:00:00Z',
+      '?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z&employee_id=other',
+      '?start=2026-11-01T00:00:00Z',
+    ]) {
+      const response = await fetch(`${url}/api/rep-p/admin/punches${query}`, {
+        headers: { authorization: 'Bearer admin-token' },
+      });
+      assert.equal(response.status, 400);
+    }
+  });
+  assert.equal(readCalls, 0);
+});
