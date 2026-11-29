@@ -170,3 +170,39 @@ O projeto não pode ser declarado pronto para uso legal REP-P enquanto qualquer 
 - MTE — Leiaute AEJ 002, atualizado em 31/07/2026: https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/leiaute-do-arquivo-eletronico-de-jornada-aej.pdf
 - Observatório Nacional — sincronismo público à HLB: https://www.gov.br/observatorio/pt-br/assuntos/areas-de-atuacao/tempo-e-frequencia/acerte-seu-computador-via-internet
 - Observatório Nacional — sincronismo certificado à Hora Legal Brasileira: https://www.gov.br/pt-br/servicos/sincronismo-certificado-a-hora-legal-brasileira-on
+
+## 9. Atualização de execução — 29/11/2026
+
+Esta seção prevalece sobre os trechos históricos anteriores quando houver divergência de status.
+
+### CI e branch
+
+- O run `46212601409`, commit `d1f283db72741212074a77720867301435972f91`, concluiu com sucesso nos três jobs: build/sintaxe/testes HTTP, migrations PostgreSQL e assinador Java/Docker.
+- Foram adicionados testes para rejeitar parâmetros duplicados ou inesperados na query da exportação AFD, antes de autenticar ou consultar o ledger. O novo commit dessa correção precisa concluir CI próprio antes de ser considerado validado.
+- PR #1 permanece Draft, aberto e não mesclado. Nenhum deploy foi realizado.
+
+### Supabase staging
+
+- O projeto `khorljctuizdvaahywaf` foi confirmado pelo usuário como staging, apesar do rótulo `production` exibido pelo CLI.
+- Migration 029 (`20261129014436_backend_readonly_select_grants.sql`) aplicada e verificada. `service_role` recebeu SELECT, mas não DML, em `employees`, `establishments` e `profiles`. `anon` e `authenticated` não receberam acesso direto a essas tabelas.
+- Migrations 018–029 estão no histórico remoto e não devem ser reaplicadas.
+- O histórico remoto mantém um bootstrap inicial sem arquivo local; sua equivalência com `supabase/schema.sql` ainda não está provada.
+- Backup exportado anteriormente ainda não passou por teste de restauração. Portanto, não há evidência de recuperação validada.
+
+### Segurança e autenticação
+
+- A revisão read-only de `SECURITY DEFINER` verificou que as RPCs administrativas expostas a `authenticated` exigem sessão autenticada e/ou `is_admin()` antes de mutações; `anon` não tem EXECUTE nas funções revisadas. A revisão de catálogos não substitui ensaio com sessões Auth reais.
+- O teste ponta a ponta com contas reais de administrador e colaborador ainda depende de credenciais/contas de teste do operador. Nenhuma senha ou token foi solicitado ou armazenado.
+- Rate limiting distribuído por IP/identidade em gateway/reverse proxy continua pendente. O bloqueio de PIN no banco é uma camada separada e não substitui essa proteção.
+- A proteção contra senhas vazadas do Supabase Auth continua dependendo de configuração explícita no painel e não foi alterada automaticamente.
+
+### Limites externos que impedem a declaração de conclusão REP-P
+
+- O serviço Java CAdES passou nos testes sintéticos e verificação CMS com OpenSSL, mas não recebeu LPA/PA/trust anchors provisionados de forma independente nem certificado ICP-Brasil real do desenvolvedor. Não há ensaio OCSP/LCR real, HSM/PKCS#11 operacional ou verificação de cadeia de produção.
+- A rota AFD continua em 503 e não entrega arquivo não assinado. O hash tipo 7 permanece candidato até revisão independente.
+- AEJ/PTRP e Espelho ainda não estão implementados funcionalmente integrados. O comprovante PAdES individual e a extração automática de comprovantes por 48 horas ainda não existem.
+- O formulário de identificação legal do empregador e o cadastro do CPF do responsável ainda precisam de integração administrativa segura; dados reais não foram inventados nem inseridos.
+- Sincronismo HLB com evidência de desvio máximo de 30 segundos, monitoramento externo de quedas abruptas, redundância e backup/restore testado permanecem pendentes.
+- Registro INPI, dados reais do desenvolvedor/empregador e documentos de responsabilidade dependem dos titulares e não podem ser fabricados pelo desenvolvimento.
+
+**Conclusão:** o estado é de engenharia avançada em branch e staging, não de REP-P pronto. Não liberar uso legal, não remover o bloqueio AFD, não mesclar o PR nem publicar em produção até fechar os requisitos acima e obter validação independente.
